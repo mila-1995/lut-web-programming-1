@@ -148,6 +148,39 @@ describe('CatalogueManufacturerPage', () => {
       expect(card?.textContent).toContain(String(expected.item_count));
     }
   });
+
+  it('keeps the full maker heading while a navigation container opens models directly', () => {
+    const api = TestBed.inject(CatalogueService);
+    api.getManufacturer = vi.fn(() =>
+      of({
+        manufacturer: {
+          ...manufacturer,
+          name: 'Kyiv Toy Factory',
+          display_name: 'Kyiv Toy Factory named after Vatutin',
+          navigation_label: 'Kyiv Toy Factory',
+        },
+        item_count: 1,
+        series: [],
+      }),
+    );
+    fixture.destroy();
+    query.next(convertToParamMap({}));
+    fixture = TestBed.createComponent(CatalogueManufacturerPage);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-catalogue-section-header h1')?.textContent).toBe(
+      'Kyiv Toy Factory named after Vatutin',
+    );
+    expect(root.querySelector('.maker-series')).toBeNull();
+    expect(root.querySelector('details')?.open).toBe(true);
+    expect(listItems).toHaveBeenLastCalledWith({
+      manufacturerId: 'maker-a',
+      q: '',
+      sort: 'catalogue',
+      page: 1,
+      pageSize: 12,
+    });
+  });
   it('paginates all series without truncating later catalogues', () => {
     const api = TestBed.inject(CatalogueService);
     api.getManufacturer = vi.fn(() =>
