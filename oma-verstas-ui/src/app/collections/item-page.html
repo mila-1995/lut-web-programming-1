@@ -1,0 +1,3211 @@
+<section class="item-workspace" [attr.aria-busy]="loading() || saving()">
+  <a
+    [routerLink]="workspace.path('/collections')"
+    [queryParams]="collectionListReturnQuery()"
+    class="back"
+    i18n="@@backCollections"
+    >← Collections</a
+  >
+
+  @if (item(); as current) {
+    @if (recentlyAdded() || firstSuccess()) {
+      <section
+        class="flash success first-success"
+        data-layout="flow"
+        aria-labelledby="first-success-title"
+      >
+        <div role="status">
+          @if (recentlyAdded()) {
+            @if (itemCollection(); as target) {
+              <p id="first-success-title" i18n="@@quickAddSuccessInCollection">
+                Model added to “{{ target.name }}”.
+              </p>
+            } @else {
+              <p id="first-success-title" i18n="@@quickAddSuccess">Model added.</p>
+            }
+          } @else {
+            <strong id="first-success-title" i18n="@@firstItemSuccessTitle"
+              >Your collection has started.</strong
+            >
+            <span i18n="@@firstItemSuccessBody"
+              >This item is private. Add details now or return whenever you are ready.</span
+            >
+          }
+        </div>
+        @if (recentlyAdded() && !editing()) {
+          <div class="form-actions">
+            <button
+              class="primary"
+              type="button"
+              data-edit-item
+              (click)="startEdit()"
+              [disabled]="editorDataLoading() || editorDataError()"
+              i18n="@@collectionFillDetails"
+            >
+              Fill in details
+            </button>
+            <a
+              class="button-link continue-action"
+              [routerLink]="workspace.path('/collections')"
+              [queryParams]="collectionReturnQuery({ collectionId: current.collection_id })"
+              i18n="@@continueAction"
+              >Continue</a
+            >
+          </div>
+        } @else if (!recentlyAdded()) {
+          <a [routerLink]="workspace.path('/catalogue')" i18n="@@browseCatalogue"
+            >Browse Catalogue</a
+          >
+        }
+      </section>
+    }
+    @if (saved()) {
+      <p class="flash success" role="status">{{ saved() }}</p>
+    }
+    @if (error()) {
+      <p class="flash error" role="alert">{{ error() }}</p>
+    }
+    @if (holdingRoleError()) {
+      <p class="flash error" role="alert">{{ holdingRoleError() }}</p>
+    }
+    @if (historyActionError() && !dialog()) {
+      <p class="flash error" role="alert">{{ historyActionError() }}</p>
+    }
+    @if (editorDataLoading()) {
+      <p class="operation-status" role="status" i18n="@@loadingItemEditorData">
+        Loading item editor data…
+      </p>
+    } @else if (editorDataError()) {
+      <div class="flash error" role="alert">
+        <span i18n="@@itemEditorDataLoadError">Some item details could not be loaded.</span>
+        <button type="button" (click)="retryEditorData()" i18n="@@retry">Retry</button>
+      </div>
+    }
+
+    @if (editing()) {
+      <ng-container *ngTemplateOutlet="itemEditor" />
+    }
+
+    <section class="item-hero" aria-labelledby="item-title">
+      <div class="hero-gallery">
+        <div
+          class="media-hero"
+          [class.prototype-fallback]="ownerHeroImage()?.source === 'catalogue'"
+        >
+          @if (mediaLoading()) {
+            <div class="media-placeholder" role="status">
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong i18n="@@mediaLoading">Loading photos…</strong>
+            </div>
+          } @else if (mediaLoadError()) {
+            <div class="media-placeholder media-load-fallback" role="alert">
+              <strong i18n="@@mediaLoadError">Could not load private photos.</strong>
+              <button type="button" (click)="retryMediaLoad()" i18n="@@retry">Retry</button>
+            </div>
+          } @else if (derivative(selectedMedia(), 'detail'); as hero) {
+            <button
+              class="media-viewer-trigger"
+              type="button"
+              (click)="openPhotoViewer(selectedMedia())"
+              aria-label="Open photo full screen"
+              i18n-aria-label="@@openPhotoFullscreen"
+            >
+              <img
+                [src]="hero.url"
+                [alt]="current.name + ' — ' + photoTypeLabel(selectedMedia()!.photo_type)"
+                (error)="recoverMediaImage(selectedMedia()!, 'detail')"
+              />
+              <span class="viewer-hint" i18n="@@openPhotoFullscreen">Open photo full screen</span>
+            </button>
+          } @else if (selectedMedia()) {
+            <div
+              class="media-placeholder"
+              role="img"
+              aria-label="Photo unavailable"
+              i18n-aria-label="@@mediaPhotoUnavailable"
+            >
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong i18n="@@mediaPhotoUnavailable">Photo unavailable</strong>
+            </div>
+          } @else if (ownerProjectionPending()) {
+            <div class="media-placeholder" role="status">
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong i18n="@@ownerImageRefreshing">Updating image…</strong>
+            </div>
+          } @else if (ownerProjectionError()) {
+            <div class="media-placeholder media-load-fallback" role="alert">
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong i18n="@@ownerImageRefreshError">Could not update the display image.</strong>
+              <button type="button" (click)="retryOwnerProjection()" i18n="@@retry">Retry</button>
+            </div>
+          } @else if (ownerHeroImage(); as displayImage) {
+            <img
+              class="prototype-hero-image"
+              [src]="displayImage.url"
+              [alt]="displayImage.alt_text"
+              (error)="recoverOwnerImage()"
+            />
+          } @else if (ownerHeroUnavailable(); as unavailableImage) {
+            <div class="media-placeholder media-load-fallback" role="status">
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong>{{ ownerImageLabel(unavailableImage) }}</strong>
+              <span i18n="@@ownerImageTemporarilyUnavailable">Image temporarily unavailable.</span>
+              <button type="button" (click)="retryOwnerImage()" i18n="@@retry">Retry</button>
+            </div>
+          } @else if (hasProcessingMedia()) {
+            <div class="media-placeholder" role="status">
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              <strong i18n="@@mediaProcessing">Processing</strong>
+            </div>
+          } @else {
+            <div
+              class="media-placeholder empty-media"
+              role="group"
+              aria-label="No personal or Catalogue image"
+              i18n-aria-label="@@emptyMediaAccessibleLabel"
+            >
+              <span class="no-photo-icon" aria-hidden="true"></span>
+              @if (workspace.demo) {
+                <strong i18n="@@demoItemNoImage">No illustration for this item</strong>
+              } @else {
+                <strong i18n="@@emptyMediaTitle">Make this item yours</strong>
+                <span i18n="@@emptyMediaDescription">Add a photo of your collection item.</span>
+              }
+              @if (!workspace.demo && !current.deleted_at && !editing()) {
+                <button
+                  class="primary"
+                  type="button"
+                  data-photo-manager-trigger
+                  (click)="openPhotoManagement($event.currentTarget)"
+                  i18n="@@addPhoto"
+                >
+                  Add photo
+                </button>
+              }
+            </div>
+          }
+        </div>
+        @if (ownerHeroImage(); as displayImage) {
+          @if (displayImage.source === 'catalogue') {
+            <div
+              class="catalogue-image-context"
+              [class.has-required-credit]="displayImage.attribution_required"
+              [attr.data-content-kind]="displayImage.content_kind"
+            >
+              <div class="catalogue-image-copy">
+                <span class="catalogue-image-label" i18n="@@ownerImageFromCatalogue"
+                  >From Catalogue</span
+                >
+                <app-info-disclosure
+                  label="About this image"
+                  i18n-label="@@ownerImageAboutCatalogue"
+                >
+                  <p i18n="@@ownerImageCatalogueExplanation">
+                    This is the shared Catalogue image for the model, not a photo of your physical
+                    item.
+                  </p>
+                </app-info-disclosure>
+                @if (displayImage.attribution_required && displayImage.public_attribution) {
+                  <small class="catalogue-image-attribution">
+                    {{ displayImage.public_attribution }}
+                  </small>
+                }
+              </div>
+              @if (!workspace.demo && !current.deleted_at && !editing()) {
+                <button
+                  class="prototype-add-photo"
+                  type="button"
+                  data-photo-manager-trigger
+                  (click)="openPhotoManagement($event.currentTarget)"
+                  i18n="@@addPhotoOfYourModel"
+                >
+                  Add a photo of your model
+                </button>
+              }
+            </div>
+          }
+        }
+        @if (
+          current.personal_media_state === 'processing' && ownerHeroImage()?.source === 'catalogue'
+        ) {
+          <p
+            class="operation-status compact"
+            role="status"
+            i18n="@@personalPhotoProcessingWithFallback"
+          >
+            Your photo is processing. The Catalogue image remains visible for now.
+          </p>
+        }
+        @if (media().length) {
+          <div
+            class="hero-thumbnails"
+            aria-label="Item photos"
+            i18n-aria-label="@@mediaPhotosTitle"
+          >
+            @for (photo of media(); track photo.id) {
+              <button
+                class="hero-thumbnail"
+                type="button"
+                [class.selected]="selectedMedia()?.id === photo.id"
+                [disabled]="photo.processing_status !== 'ready'"
+                [attr.aria-pressed]="selectedMedia()?.id === photo.id"
+                (click)="selectPhoto(photo)"
+                [attr.aria-label]="photoTypeLabel(photo.photo_type)"
+              >
+                @if (derivative(photo, 'thumbnail'); as thumbnail) {
+                  <img
+                    [src]="thumbnail.url"
+                    [alt]="current.name + ' — ' + photoTypeLabel(photo.photo_type)"
+                    (error)="recoverMediaImage(photo, 'thumbnail')"
+                  />
+                } @else {
+                  <span>
+                    @if (photo.processing_status === 'ready') {
+                      <span i18n="@@mediaPhotoUnavailable">Photo unavailable</span>
+                    } @else {
+                      {{ mediaStatusLabel(photo) }}
+                    }
+                  </span>
+                }
+              </button>
+            }
+            @if (!workspace.demo && !current.deleted_at && !editing()) {
+              <button
+                class="hero-thumbnail hero-add-photo"
+                type="button"
+                data-photo-manager-trigger
+                (click)="openPhotoManagement($event.currentTarget)"
+                aria-label="Add or manage photos"
+                i18n-aria-label="@@addOrManagePhotos"
+              >
+                <small i18n="@@managePhotos">Manage photos</small>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="item-summary">
+        @if (publicPhotoDirty() && !photoManagement()) {
+          <p class="operation-status" role="status" i18n="@@unsavedChanges">Unsaved changes</p>
+        }
+        <div class="item-summary-heading">
+          <p class="eyebrow" i18n="@@collectionItemEyebrow">Collection item</p>
+          @if (!current.deleted_at) {
+            <div class="action-menu">
+              <button
+                id="item-action-trigger"
+                type="button"
+                class="icon-action"
+                aria-label="More item actions"
+                i18n-aria-label="@@moreItemActions"
+                aria-controls="item-action-disclosure"
+                [attr.aria-expanded]="actionMenuOpen()"
+                [disabled]="editing() || cataloguePending()"
+                (click)="toggleActionMenu()"
+              >
+                •••
+              </button>
+              @if (actionMenuOpen()) {
+                <div id="item-action-disclosure" class="menu">
+                  <button
+                    type="button"
+                    data-edit-item
+                    (click)="startEdit('overview', true)"
+                    [disabled]="editorDataLoading() || editorDataError()"
+                    i18n="@@collectionEditDetails"
+                  >
+                    Edit details
+                  </button>
+                  <button
+                    type="button"
+                    (click)="startEdit('acquisition', true)"
+                    [disabled]="editorDataLoading() || editorDataError()"
+                    i18n="@@acquisitionTitle"
+                  >
+                    Acquisition
+                  </button>
+                  <button
+                    type="button"
+                    (click)="startEdit('packaging', true)"
+                    [disabled]="editorDataLoading() || editorDataError()"
+                    i18n="@@packagingTitle"
+                  >
+                    Packaging
+                  </button>
+                  @if (!current.archived_at) {
+                    <button
+                      type="button"
+                      data-catalogue-link-action
+                      [disabled]="catalogueLoading()"
+                      (click)="focusCatalogueSearch()"
+                    >
+                      @if (current.catalogue_item_id) {
+                        <span i18n="@@catalogueChangeLink">Change Catalogue link</span>
+                      } @else {
+                        <span i18n="@@catalogueLinkItem">Link to Catalogue</span>
+                      }
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    (click)="startEdit('tags', true)"
+                    [disabled]="editorDataLoading() || editorDataError()"
+                    i18n="@@tagsTitle"
+                  >
+                    Tags
+                  </button>
+                  @if (current.lifecycle_status === 'owned') {
+                    <button
+                      class="danger"
+                      type="button"
+                      (click)="openRemove()"
+                      [disabled]="historyActionPending()"
+                      i18n="@@removeItemTitle"
+                    >
+                      Remove model
+                    </button>
+                  }
+                  @if (!workspace.demo) {
+                    <button
+                      type="button"
+                      (click)="openCustomEvent($event.currentTarget)"
+                      [disabled]="historyActionPending()"
+                      i18n="@@addEventAction"
+                    >
+                      Add event
+                    </button>
+                  }
+                  @if (current.lifecycle_status === 'owned') {
+                    @if (!workspace.demo) {
+                      <button
+                        type="button"
+                        (click)="move()"
+                        [disabled]="holdingRolePending()"
+                        [attr.aria-busy]="holdingRolePending()"
+                      >
+                        {{ moveLabel() }}
+                      </button>
+                      <button
+                        type="button"
+                        (click)="openValuation($event.currentTarget)"
+                        [disabled]="historyActionPending()"
+                        i18n="@@addValuation"
+                      >
+                        Add valuation
+                      </button>
+                    }
+                  } @else if (current.archived_at) {
+                    <button
+                      type="button"
+                      (click)="unarchive()"
+                      [disabled]="historyActionPending()"
+                      i18n="@@unarchiveAction"
+                    >
+                      Unarchive
+                    </button>
+                    <button
+                      class="danger"
+                      type="button"
+                      (click)="softDelete()"
+                      [disabled]="historyActionPending()"
+                      i18n="@@delete"
+                    >
+                      Delete
+                    </button>
+                    @if (dispositions().length) {
+                      <button
+                        type="button"
+                        (click)="openVoidDisposition($event.currentTarget)"
+                        [disabled]="historyActionPending()"
+                        i18n="@@voidDispositionShort"
+                      >
+                        Void disposition
+                      </button>
+                    }
+                  } @else {
+                    <button
+                      type="button"
+                      (click)="archive()"
+                      [disabled]="historyActionPending()"
+                      i18n="@@archiveAction"
+                    >
+                      Archive
+                    </button>
+                    @if (dispositions().length) {
+                      <button
+                        type="button"
+                        (click)="openVoidDisposition($event.currentTarget)"
+                        [disabled]="historyActionPending()"
+                        i18n="@@voidDispositionShort"
+                      >
+                        Void disposition
+                      </button>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+        <h1 id="item-title" tabindex="-1">{{ current.name }}</h1>
+        @if (
+          current.model_manufacturer ||
+          current.scale ||
+          current.production_date ||
+          current.colour ||
+          current.colour_hex
+        ) {
+          <p class="identity-line">
+            @if (current.model_manufacturer) {
+              <span>{{ current.model_manufacturer }}</span>
+            }
+            @if (current.scale) {
+              <span>{{ current.scale }}</span>
+            }
+            @if (current.production_date) {
+              <span>{{ dateLabel(current.production_date) }}</span>
+            }
+            @if (current.colour || current.colour_hex) {
+              <span class="colour-value">
+                <span
+                  class="colour-swatch"
+                  [style.background-color]="colourStyle(current.colour, current.colour_hex)"
+                  aria-hidden="true"
+                ></span>
+                @if (current.colour) {
+                  {{ current.colour }}
+                } @else {
+                  <span class="sr-only" i18n="@@colour">Colour</span>
+                }
+              </span>
+            }
+          </p>
+        }
+        @if (hasExceptionalState(current)) {
+          <div class="state" aria-label="Item state" i18n-aria-label="@@itemStateLabel">
+            @if (current.lifecycle_status !== 'owned') {
+              <span>{{ lifecycleLabel(current.lifecycle_status) }}</span>
+            }
+            @if (current.holding_role === 'duplicate') {
+              <span>{{ holdingRoleLabel(current.holding_role) }}</span>
+            }
+            @if (current.archived_at) {
+              <span i18n="@@archivedBadge">Archive</span>
+            }
+          </div>
+        }
+        <dl class="identity-grid">
+          @if (current.model_number) {
+            <div>
+              <dt i18n="@@modelNumber">Model number</dt>
+              <dd>{{ current.model_number }}</dd>
+            </div>
+          }
+          @if (current.issue_number) {
+            <div>
+              <dt i18n="@@issueNumber">Issue number</dt>
+              <dd>{{ current.issue_number }}</dd>
+            </div>
+          }
+          @if (current.condition) {
+            <div>
+              <dt i18n="@@itemCondition">Condition</dt>
+              <dd>{{ conditionLabel(current.condition) }}</dd>
+            </div>
+          }
+          @if (current.article_number) {
+            <div>
+              <dt i18n="@@articleNumber">Article number</dt>
+              <dd>{{ current.article_number }}</dd>
+            </div>
+          }
+          @if (categoryName()) {
+            <div>
+              <dt i18n="@@category">Category</dt>
+              <dd>{{ categoryName() }}</dd>
+            </div>
+          }
+          @if (itemCollection(); as collection) {
+            <div>
+              <dt i18n="@@collectionContext">Collection</dt>
+              <dd>
+                <a
+                  [routerLink]="workspace.path('/collections')"
+                  [queryParams]="{
+                    collectionId: collection.id,
+                    section: collectionSection(current),
+                  }"
+                  >{{ collection.name }}</a
+                >
+              </dd>
+            </div>
+          }
+        </dl>
+        @if (collectionContextLoading()) {
+          <p class="operation-status" role="status" i18n="@@collectionContextLoading">
+            Loading Collection context…
+          </p>
+        } @else if (collectionContextError()) {
+          <div class="inline-error" role="alert">
+            <span i18n="@@collectionContextError">Collection context is unavailable.</span>
+            <button type="button" (click)="retryCollectionContext()" i18n="@@retry">Retry</button>
+          </div>
+        }
+        @if (tagsLoading()) {
+          <p class="operation-status" role="status" i18n="@@loadingTags">Loading Tags…</p>
+        } @else if (tagsError() && assignedTags().length === 0) {
+          <div class="inline-error" role="alert">
+            <span>{{ tagsError() }}</span>
+            <button type="button" (click)="loadTags()" i18n="@@retry">Retry</button>
+          </div>
+        } @else if (assignedTags().length) {
+          <div
+            class="tag-chips"
+            role="group"
+            aria-label="Assigned Tags"
+            i18n-aria-label="@@assignedTags"
+          >
+            @for (tag of assignedTags(); track tag.id) {
+              <span class="tag-chip">{{ tag.name }}</span>
+            }
+          </div>
+        }
+        @if (current.deleted_at) {
+          @if (recoveryAvailable(current)) {
+            <button
+              class="primary"
+              type="button"
+              (click)="restore()"
+              [disabled]="historyActionPending()"
+              [attr.aria-busy]="historyActionPending()"
+              i18n="@@restoreAction"
+            >
+              Restore
+            </button>
+          } @else {
+            <p class="expired-recovery" role="status" i18n="@@itemRecoveryExpired">
+              The 30-day recovery period has ended. This item can no longer be restored.
+            </p>
+          }
+        }
+        @if (!workspace.demo && !current.deleted_at) {
+          <details
+            class="visibility-control"
+            [open]="visibilityDetailsOpen()"
+            (toggle)="loadItemSharingContext($event)"
+          >
+            <summary id="item-visibility-heading" i18n="@@visibilityAndSharing">
+              Visibility & sharing
+            </summary>
+            @if (visibilityState(); as visibility) {
+              <label for="item-visibility" i18n="@@visibilityLabel">Visibility</label>
+              <select
+                id="item-visibility"
+                [ngModel]="visibility.visibility"
+                [disabled]="visibilityPending()"
+                (ngModelChange)="setItemVisibility($event)"
+              >
+                <option value="private" i18n="@@visibilityPrivate">Private</option>
+                <option value="public" i18n="@@visibilityPublic">Public</option>
+              </select>
+              <p i18n="@@itemVisibilityShowcaseHelp">
+                A public model can appear with Catalogue images or photos you choose in a public
+                collection. Prices, seller data and private notes stay private.
+              </p>
+              @if (itemVisibilityReason()) {
+                <p class="operation-status" role="status">{{ itemVisibilityReason() }}</p>
+              }
+              @if (publicItemRoute(); as publicRoute) {
+                <a [routerLink]="publicRoute" i18n="@@viewPublicPage">View public page</a>
+              }
+            } @else {
+              <p class="operation-status" role="status" i18n="@@visibilityLoading">
+                Loading visibility…
+              </p>
+            }
+            <div class="share-control">
+              <h2 i18n="@@shareLink">Share link</h2>
+              <p i18n="@@itemShareLinkDifference">
+                Anyone with this link can view the item. The link does not make the item public.
+                Personal photos, prices, purchase and seller details, private notes and a private
+                parent collection stay hidden. Turning off this link does not hide an item that is
+                public on its own.
+              </p>
+              @if (shareState(); as share) {
+                @if (share.active) {
+                  <p>
+                    <span i18n="@@shareLinkActive">Share link active</span>
+                    @if (share.token_hint) {
+                      <span> · …{{ share.token_hint }}</span>
+                    }
+                  </p>
+                  @if (shareUrl()) {
+                    <label for="item-share-url" i18n="@@shareUrl">Share URL</label>
+                    <input id="item-share-url" class="share-url" [value]="shareUrl()" readonly />
+                    <button type="button" (click)="copyItemShareLink()" i18n="@@copyLink">
+                      Copy link
+                    </button>
+                  } @else {
+                    <p i18n="@@shareSecretUnavailable">
+                      For security, the original address is shown only when created. Create a new
+                      link if you need another copy.
+                    </p>
+                  }
+                  <div class="form-actions">
+                    <button
+                      type="button"
+                      [disabled]="sharePending()"
+                      (click)="regenerateItemShareLink()"
+                      i18n="@@regenerateLink"
+                    >
+                      Create new link
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="sharePending()"
+                      (click)="revokeItemShareLink()"
+                      i18n="@@revokeLink"
+                    >
+                      Revoke link
+                    </button>
+                  </div>
+                } @else {
+                  <button
+                    type="button"
+                    [disabled]="sharePending()"
+                    (click)="createItemShareLink()"
+                    i18n="@@createShareLink"
+                  >
+                    Create share link
+                  </button>
+                }
+              } @else {
+                <p class="operation-status" role="status" i18n="@@shareStateLoading">
+                  Loading share-link state…
+                </p>
+              }
+              @if (shareStatus()) {
+                <p class="operation-status" role="status">{{ shareStatus() }}</p>
+              }
+              @if (shareError()) {
+                <p class="error" role="alert">{{ shareError() }}</p>
+              }
+            </div>
+          </details>
+        }
+        @if (!workspace.demo && capabilities.messagingExchangeEnabled() && !current.deleted_at) {
+          <section
+            class="exchange-control"
+            aria-labelledby="item-exchange-heading"
+            [attr.aria-busy]="exchangeLoading() || exchangePending()"
+          >
+            <div class="exchange-control-heading">
+              <div>
+                <p class="eyebrow" i18n="@@exchangeFundEyebrow">Exchange fund</p>
+                <h2 id="item-exchange-heading" i18n="@@exchangeOwnerTitle">Exchange</h2>
+              </div>
+              @if (exchangeState(); as state) {
+                <label class="exchange-switch" for="item-exchange-toggle">
+                  <input
+                    id="item-exchange-toggle"
+                    type="checkbox"
+                    [checked]="state.offered"
+                    [disabled]="exchangePending() || (!state.offered && !mayCreateExchangeOffer())"
+                    aria-describedby="item-exchange-status item-exchange-feedback"
+                    (change)="setExchangeOffered($any($event.target).checked, $any($event.target))"
+                  />
+                  <span i18n="@@exchangeOwnerToggle">Available for exchange</span>
+                </label>
+              }
+            </div>
+
+            @if (exchangeLoading()) {
+              <p class="operation-status" role="status" i18n="@@exchangeOwnerLoading">
+                Loading exchange status…
+              </p>
+            } @else if (exchangeLoadError()) {
+              <div class="inline-error exchange-feedback" role="alert">
+                <span>{{ exchangeLoadError() }}</span>
+                @if (exchangeLegalRequired()) {
+                  <a
+                    routerLink="/account"
+                    [queryParams]="{
+                      exchangeItem: current.id,
+                      returnContext: returnContextKey() || null,
+                    }"
+                    fragment="legal-title"
+                    i18n="@@exchangeReviewDocuments"
+                    >Review documents</a
+                  >
+                } @else {
+                  <button type="button" (click)="retryExchangeState()" i18n="@@retryAction">
+                    Retry
+                  </button>
+                }
+              </div>
+            } @else if (exchangeState(); as state) {
+              <div
+                id="item-exchange-status"
+                class="exchange-status-row"
+                [class.public]="state.effectively_public"
+                [class.suppressed]="state.offered && !state.effectively_public"
+              >
+                <span class="exchange-status-mark" aria-hidden="true"></span>
+                <div>
+                  <strong>{{ exchangeStatusTitle() }}</strong>
+                  @if (exchangeStatusHelper()) {
+                    <p>{{ exchangeStatusHelper() }}</p>
+                  }
+                  @if (state.reason === 'item_private') {
+                    <a href="#item-visibility-heading" i18n="@@exchangeReviewPrivacy">
+                      Review visibility
+                    </a>
+                  } @else if (state.reason === 'public_profile_unavailable') {
+                    <a routerLink="/profile" i18n="@@exchangeReviewProfile">
+                      Review public profile
+                    </a>
+                  } @else if (state.reason === 'catalogue_link_missing') {
+                    <a
+                      href="#catalogue-reference-title"
+                      (click)="focusCatalogueSearch()"
+                      i18n="@@exchangeLinkCatalogue"
+                    >
+                      Link a Catalogue record
+                    </a>
+                  }
+                </div>
+              </div>
+              @if (!state.offered && !mayCreateExchangeOffer()) {
+                <p class="exchange-lifecycle-note" i18n="@@exchangeOwnerLifecycleUnavailable">
+                  Only an active owned item can be newly marked for exchange.
+                </p>
+              }
+            }
+            <div id="item-exchange-feedback" aria-live="polite">
+              @if (exchangePending()) {
+                <p class="operation-status" role="status" i18n="@@exchangeOwnerSaving">
+                  Saving exchange status…
+                </p>
+              }
+              @if (exchangeMutationError()) {
+                <p class="error" role="alert">{{ exchangeMutationError() }}</p>
+              }
+            </div>
+          </section>
+        }
+      </div>
+    </section>
+
+    <section
+      class="catalogue-reference catalogue-workspace"
+      aria-labelledby="catalogue-reference-title"
+    >
+      <h2 id="catalogue-reference-title" i18n="@@catalogueReferenceTitle">Catalogue</h2>
+      @if (catalogueLinkSaved()) {
+        <p
+          id="catalogue-link-saved"
+          class="flash success"
+          role="status"
+          tabindex="-1"
+          i18n="@@catalogueLinked"
+        >
+          Catalogue reference linked.
+        </p>
+      }
+      @if (catalogueLoading()) {
+        <p class="operation-status" role="status" i18n="@@catalogueReferenceLoading">
+          Loading Catalogue reference…
+        </p>
+      } @else if (current.catalogue_link_state === 'deleted') {
+        <p class="hint" i18n="@@catalogueReferenceDeleted">Catalogue record deleted</p>
+        @if (!current.deleted_at) {
+          <button
+            type="button"
+            (click)="unlinkCatalogue()"
+            [disabled]="cataloguePending()"
+            [attr.aria-busy]="cataloguePending()"
+            i18n="@@catalogueUnlinkAction"
+          >
+            Unlink
+          </button>
+        }
+      } @else if (catalogueReference(); as reference) {
+        <div class="catalogue-identity">
+          @if (reference.primary_image; as primary) {
+            <img [src]="primary.url" [alt]="primary.alt_text" />
+            @if (primary.content_kind === 'prototype_illustration') {
+              <span
+                class="prototype-image-label"
+                i18n="@@cataloguePrototypeIllustration"
+                title="This is an illustration of the real vehicle prototype, not a photo of the physical scale model."
+                i18n-title="@@cataloguePrototypeExplanation"
+                >Prototype illustration</span
+              >
+            }
+          } @else {
+            <span class="catalogue-no-image" aria-hidden="true">◇</span>
+          }
+          <p>
+            <a [routerLink]="workspace.link('/catalogue/items', reference.id)">{{
+              catalogueReferenceLabel(reference)
+            }}</a>
+          </p>
+        </div>
+        @if (catalogueProvenance(); as provenance) {
+          <div class="catalogue-provenance-summary" aria-live="polite">
+            @if (provenance.summary.conflicting_fact_count) {
+              <span class="status-badge warning" i18n="@@catalogueSourcesConflicting"
+                >Sources conflict</span
+              >
+            } @else if (provenance.summary.unsupported_fact_count) {
+              <span class="status-badge warning" i18n="@@catalogueSourcesIncomplete"
+                >Some facts are not confirmed</span
+              >
+            } @else {
+              <span class="status-badge" i18n="@@catalogueSourcesSupported">Source-backed</span>
+            }
+            <details>
+              <summary i18n="@@catalogueSourcesAction">Sources</summary>
+              <ul class="catalogue-provenance-facts">
+                @for (fact of provenance.facts; track fact.fact_key) {
+                  <li>
+                    <strong>{{ catalogueFactLabel(fact.fact_key) }}</strong>
+                    @if (fact.status === 'conflicting') {
+                      — <span i18n="@@catalogueFactConflicting">conflicting sources</span>
+                    } @else if (fact.status === 'unsupported') {
+                      — <span i18n="@@catalogueFactUnsupported">provenance unavailable</span>
+                    } @else {
+                      — {{ fact.supporting_source_count }}
+                      <span i18n="@@catalogueFactSourceCount">supporting source(s)</span>
+                    }
+                    @if (fact.evidence.length) {
+                      <ul>
+                        @for (evidence of fact.evidence; track evidence.id) {
+                          <li>
+                            @if (evidence.source_url) {
+                              <a
+                                [href]="evidence.source_url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                >{{
+                                  evidence.source_title ?? catalogueOriginLabel(evidence.origin)
+                                }}</a
+                              >
+                            } @else {
+                              {{ evidence.source_title ?? catalogueOriginLabel(evidence.origin) }}
+                            }
+                            @if (!evidence.supports_current_value) {
+                              <span i18n="@@catalogueEvidenceOlderValue"> (different value)</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (
+                provenance.specialized_evidence.variants ||
+                provenance.specialized_evidence.article_assignments ||
+                provenance.specialized_evidence.price_evidence ||
+                provenance.specialized_evidence.production_assignments
+              ) {
+                <p i18n="@@catalogueHistoricalEvidenceAvailable">
+                  Specialized historical evidence is available for this Catalogue record.
+                </p>
+              }
+            </details>
+          </div>
+        } @else if (catalogueProvenanceUnavailable()) {
+          <span class="status-badge warning" i18n="@@catalogueProvenanceUnavailable">
+            Provenance unavailable
+          </span>
+        }
+        @if (!current.deleted_at) {
+          <button
+            type="button"
+            (click)="unlinkCatalogue()"
+            [disabled]="cataloguePending()"
+            [attr.aria-busy]="cataloguePending()"
+            i18n="@@catalogueUnlinkAction"
+          >
+            Unlink
+          </button>
+        }
+      } @else if (!current.catalogue_item_id) {
+        <p class="hint" i18n="@@catalogueNotLinked">Not linked</p>
+        @if (!current.archived_at && !current.deleted_at) {
+          @if (catalogueSuggestions().length) {
+            <p class="catalogue-guidance" i18n="@@catalogueSuggestionGuidance">
+              Review a possible global reference. Linking never replaces your personal details.
+            </p>
+            <ul class="catalogue-candidates">
+              @for (suggestion of catalogueSuggestions(); track suggestion.catalogue_item.id) {
+                <li>
+                  @if (suggestion.catalogue_item.primary_image; as primary) {
+                    <img class="catalogue-thumbnail" [src]="primary.url" [alt]="primary.alt_text" />
+                  } @else {
+                    <span class="catalogue-thumbnail catalogue-no-image" aria-hidden="true">◇</span>
+                  }
+                  <strong>{{ catalogueMatchLabel(suggestion.catalogue_item) }}</strong>
+                  <span class="catalogue-evidence">
+                    @if (suggestion.strength === 'strong') {
+                      <span i18n="@@catalogueStrengthStrong">Strong match</span>
+                    } @else if (suggestion.strength === 'possible') {
+                      <span i18n="@@catalogueStrengthPossible">Possible match</span>
+                    } @else {
+                      <span i18n="@@catalogueStrengthWeak">Weak match</span>
+                    }
+                    @if (suggestion.ambiguous) {
+                      ·
+                      <span i18n="@@catalogueAmbiguous">other candidates share this evidence</span>
+                    }
+                  </span>
+                  <span class="catalogue-reasons">
+                    @for (reason of suggestion.reasons; track reason; let last = $last) {
+                      {{ catalogueReasonLabel(reason) }}
+                      @if (!last) {
+                        ,
+                      }
+                    }
+                  </span>
+                  <span class="catalogue-actions">
+                    <button
+                      type="button"
+                      (click)="confirmCatalogue(suggestion.catalogue_item.id)"
+                      [disabled]="cataloguePending()"
+                      i18n="@@catalogueConfirmAction"
+                    >
+                      Link reference
+                    </button>
+                    <button
+                      type="button"
+                      class="secondary"
+                      (click)="dismissCatalogueSuggestion(suggestion.catalogue_item.id)"
+                      [disabled]="cataloguePending()"
+                      i18n="@@catalogueDismissAction"
+                    >
+                      Not this model
+                    </button>
+                  </span>
+                </li>
+              }
+            </ul>
+          } @else if (!workspace.demo) {
+            <p class="hint" i18n="@@catalogueNoSuggestions">No reliable suggestions found.</p>
+          }
+        }
+      }
+      @if (
+        !current.archived_at && !current.deleted_at && !catalogueLoading() && catalogueSearchOpen()
+      ) {
+        <form class="catalogue-search" (ngSubmit)="searchCatalogue()">
+          @if (workspace.demo) {
+            <label for="catalogue-search" i18n="@@itemDemoCatalogueSearch"
+              >Search the demo catalogue</label
+            >
+          } @else {
+            <label for="catalogue-search" i18n="@@catalogueManualSearchLabel"
+              >Search Catalogue manually</label
+            >
+          }
+          <span class="catalogue-search-row">
+            <input
+              id="catalogue-search"
+              name="catalogueSearch"
+              [ngModel]="catalogueSearchQuery"
+              (ngModelChange)="setCatalogueSearchQuery($event)"
+              type="search"
+              maxlength="200"
+              [disabled]="cataloguePending()"
+              i18n-placeholder="@@catalogueManualSearchPlaceholder"
+              placeholder="Model, article or alias"
+            />
+            <button
+              type="submit"
+              [disabled]="
+                cataloguePending() || catalogueSearchLoading() || !catalogueSearchQuery.trim()
+              "
+              i18n="@@searchAction"
+            >
+              Search
+            </button>
+          </span>
+        </form>
+        <div class="catalogue-actions">
+          <button
+            type="button"
+            (click)="cancelCatalogueSearch()"
+            [disabled]="cataloguePending()"
+            i18n="@@cancel"
+          >
+            Cancel
+          </button>
+        </div>
+        @if (catalogueSearchPage(); as resultPage) {
+          @if (catalogueSearchResults().length) {
+            <p role="status" i18n="@@itemCatalogueSearchResultProgress">
+              Showing {{ catalogueSearchResults().length }} of {{ resultPage.total }} results
+            </p>
+          } @else if (workspace.demo) {
+            <p role="status" i18n="@@itemDemoCatalogueEmpty">
+              This model may be outside the demo catalogue. You can leave it unlinked.
+            </p>
+          } @else {
+            <p role="status" i18n="@@catalogueSearchEmpty">
+              No models found. Try another name or article.
+            </p>
+          }
+        }
+        @if (catalogueSearchResults().length) {
+          <ul class="catalogue-candidates catalogue-search-results">
+            @for (result of catalogueSearchResults(); track result.id) {
+              <li>
+                <div class="catalogue-result-identity">
+                  @if (result.primary_image; as primary) {
+                    <img class="catalogue-thumbnail" [src]="primary.url" [alt]="primary.alt_text" />
+                  }
+                  <div>
+                    <strong>{{ catalogueReferenceLabel(result) }}</strong>
+                  </div>
+                </div>
+                <button
+                  [id]="'catalogue-link-' + result.id"
+                  type="button"
+                  (click)="confirmCatalogue(result.id)"
+                  [disabled]="cataloguePending()"
+                  i18n="@@catalogueConfirmAction"
+                >
+                  Link reference
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @if (catalogueSearchHasMore()) {
+          <button
+            id="catalogue-load-more"
+            type="button"
+            class="secondary"
+            (click)="loadMoreCatalogueResults()"
+            [attr.aria-disabled]="catalogueSearchLoading() || cataloguePending()"
+            i18n="@@loadMoreCatalogueResults"
+          >
+            Load more Catalogue results
+          </button>
+        }
+        @if (catalogueSearchLoading()) {
+          <p role="status" i18n="@@catalogueSearchLoading">Searching Catalogue…</p>
+        }
+        @if (catalogueSearchError()) {
+          <p class="inline-error" role="alert">{{ catalogueSearchError() }}</p>
+        }
+      }
+      @if (catalogueError()) {
+        <p class="inline-error" role="alert">{{ catalogueError() }}</p>
+      }
+    </section>
+
+    <ng-template #itemEditor>
+      @if (draft(); as editable) {
+        <section class="edit-workspace" aria-labelledby="edit-title">
+          <div class="section-heading">
+            <div>
+              <div class="item-editor-title">
+                <h2 id="edit-title" tabindex="-1">{{ editSectionLabel() }}</h2>
+                @if (editSection() !== 'overview') {
+                  <app-info-disclosure [label]="editSectionLabel()">
+                    @switch (editSection()) {
+                      @case ('tags') {
+                        <p i18n="@@tagsPrivateHelp">
+                          Private personal labels. They are separate from Category and shared model
+                          facts.
+                        </p>
+                      }
+                      @case ('acquisition') {
+                        <p i18n="@@acquisitionSaveBoundary">
+                          Acquisition is saved separately from item information.
+                        </p>
+                      }
+                      @case ('packaging') {
+                        <p i18n="@@packagingSaveBoundary">
+                          Record a real packaging-state change as a new event. Use Correct only to
+                          repair the selected event.
+                        </p>
+                      }
+                    }
+                  </app-info-disclosure>
+                }
+              </div>
+              @if (hasDirtyDrafts()) {
+                <p class="unsaved-state" role="status" i18n="@@unsavedChanges">Unsaved changes</p>
+              }
+            </div>
+            <button type="button" (click)="cancelEdit()" i18n="@@cancel">Cancel</button>
+          </div>
+          <form
+            class="panel stack-form"
+            [hidden]="editSection() !== 'overview'"
+            (ngSubmit)="saveOverview()"
+            [attr.aria-busy]="saving()"
+          >
+            <h3>
+              <span i18n="@@basicInformation">Basic information</span>
+            </h3>
+            <div class="fields">
+              <label
+                ><span i18n="@@overviewItemName">Name</span
+                ><input name="name" [(ngModel)]="editable.name" maxlength="240" required
+              /></label>
+              <label
+                ><span i18n="@@modelManufacturer">Model manufacturer</span
+                ><input
+                  name="manufacturer"
+                  [(ngModel)]="editable.model_manufacturer"
+                  maxlength="160"
+              /></label>
+              <label
+                ><span i18n="@@modelNumber">Model number</span
+                ><input name="modelNumber" [(ngModel)]="editable.model_number" maxlength="100"
+              /></label>
+              <label
+                ><span i18n="@@issueNumber">Issue number</span
+                ><input name="issueNumber" [(ngModel)]="editable.issue_number" maxlength="64"
+              /></label>
+              <label
+                ><span i18n="@@itemScale">Scale</span
+                ><input
+                  name="scale"
+                  [(ngModel)]="editable.scale"
+                  maxlength="32"
+                  placeholder="1:43, H0, N…"
+              /></label>
+              <div class="colour-editor-field">
+                <div class="colour-editor-controls">
+                  <label for="item-colour-name" i18n="@@colour">Colour</label>
+                  <input
+                    id="item-colour-shade"
+                    name="colourHex"
+                    type="color"
+                    aria-label="Choose shade"
+                    i18n-aria-label="@@chooseColourShade"
+                    [ngModel]="editable.colour_hex ?? colourStyle(editable.colour)"
+                    (ngModelChange)="setColourHex($event)"
+                  />
+                  @if (editable.colour_hex) {
+                    <button
+                      type="button"
+                      (click)="resetColourHex()"
+                      aria-label="Reset shade"
+                      i18n-aria-label="@@resetColourShade"
+                      title="Reset shade"
+                      i18n-title="@@resetColourShade"
+                    >
+                      <span aria-hidden="true">↺</span>
+                    </button>
+                  }
+                </div>
+                <input
+                  id="item-colour-name"
+                  name="colour"
+                  [(ngModel)]="editable.colour"
+                  maxlength="100"
+                />
+              </div>
+              <label
+                ><span i18n="@@articleNumber">Article number</span
+                ><input name="articleNumber" [(ngModel)]="editable.article_number" maxlength="100"
+              /></label>
+              <label
+                ><span i18n="@@itemCondition">Condition</span
+                ><select name="condition" [(ngModel)]="editable.condition">
+                  <option [ngValue]="null" i18n="@@notRecorded">Not recorded</option>
+                  <option value="mint" i18n="@@conditionMint">Mint</option>
+                  <option value="excellent" i18n="@@conditionExcellent">Excellent</option>
+                  <option value="good" i18n="@@conditionGood">Good</option>
+                  <option value="fair" i18n="@@conditionFair">Fair</option>
+                  <option value="poor" i18n="@@conditionPoor">Poor</option>
+                  <option value="damaged" i18n="@@conditionDamaged">Damaged</option>
+                  <option value="unknown" i18n="@@conditionUnknown">Unknown</option>
+                  <option value="other" i18n="@@conditionOther">Other</option>
+                </select></label
+              >
+              <label
+                ><span i18n="@@category">Category</span
+                ><select name="category" [(ngModel)]="editable.category_id">
+                  <option [ngValue]="null" i18n="@@noCategory">None</option>
+                  @for (category of categories(); track category.id) {
+                    @if (category.is_active || category.id === editable.category_id) {
+                      <option [value]="category.id">{{ category.name }}</option>
+                    }
+                  }
+                </select></label
+              >
+            </div>
+            <fieldset class="date-fields">
+              <legend i18n="@@productionDate">Production date</legend>
+              <div class="fields">
+                <label
+                  ><span i18n="@@precision">Precision</span
+                  ><select name="productionPrecision" [(ngModel)]="productionPrecision">
+                    <option value="" i18n="@@notRecorded">Not recorded</option>
+                    <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                    <option value="month" i18n="@@dateMonth">Month</option>
+                    <option value="year" i18n="@@dateYear">Year</option>
+                    <option value="range" i18n="@@dateRange">Range</option>
+                    <option value="approximate" i18n="@@dateApproximate">Approximate</option>
+                    <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                  </select></label
+                >
+                @if (productionPrecision && productionPrecision !== 'unknown') {
+                  <label
+                    ><span i18n="@@startBoundary">Start boundary</span
+                    ><input name="productionStart" type="date" [(ngModel)]="productionStart"
+                  /></label>
+                }
+                @if (productionPrecision === 'range') {
+                  <label
+                    ><span i18n="@@endBoundary">End boundary</span
+                    ><input name="productionEnd" type="date" [(ngModel)]="productionEnd"
+                  /></label>
+                }
+                @if (productionPrecision === 'approximate' || productionPrecision === 'range') {
+                  <label
+                    ><span i18n="@@displayText">Display text</span
+                    ><input
+                      name="productionDisplay"
+                      [(ngModel)]="productionDisplay"
+                      maxlength="160"
+                  /></label>
+                }
+              </div>
+              @if (productionPrecision === 'month' || productionPrecision === 'year') {
+                <p class="hint" i18n="@@dateCanonicalHint">
+                  Choose any day in the intended month or year; canonical boundaries are saved
+                  automatically.
+                </p>
+              }
+            </fieldset>
+            <details class="additional-fields narrative-fields">
+              <summary i18n="@@descriptionPrivateNotes">Description & private notes</summary>
+              <div class="stack-form">
+                <label
+                  ><span i18n="@@description">Description</span
+                  ><textarea
+                    name="description"
+                    [(ngModel)]="editable.description"
+                    maxlength="50000"
+                    rows="4"
+                  ></textarea>
+                </label>
+                <label class="private-field"
+                  ><span i18n="@@privateNotes">Private notes</span
+                  ><textarea
+                    name="privateNotes"
+                    [(ngModel)]="editable.private_notes"
+                    maxlength="100000"
+                    rows="5"
+                  ></textarea>
+                </label>
+              </div>
+            </details>
+            <details class="additional-fields">
+              <summary i18n="@@additionalFields">Additional fields</summary>
+              <p class="hint" i18n="@@additionalFieldsHelp">
+                Optional specialist details. They are not required for an ordinary personal item.
+              </p>
+              <div class="fields">
+                <label
+                  ><span i18n="@@prototypeBrand">Prototype brand</span
+                  ><input
+                    name="prototypeBrand"
+                    [(ngModel)]="editable.prototype_brand"
+                    maxlength="160" /></label
+                ><label
+                  ><span i18n="@@prototypeModel">Prototype model</span
+                  ><input
+                    name="prototypeModel"
+                    [(ngModel)]="editable.prototype_model"
+                    maxlength="200" /></label
+                ><label
+                  ><span i18n="@@series">Series</span
+                  ><input name="series" [(ngModel)]="editable.series" maxlength="160" /></label
+                ><label
+                  ><span i18n="@@vehicleType">Vehicle type</span
+                  ><input name="vehicleType" [(ngModel)]="editable.vehicle_type" maxlength="100"
+                /></label>
+              </div>
+            </details>
+            <div class="form-actions">
+              <button
+                class="primary"
+                type="submit"
+                [disabled]="saving()"
+                i18n="@@saveItemInformation"
+              >
+                Save item information</button
+              ><button type="button" (click)="cancelEdit()" i18n="@@cancel">Cancel</button>
+            </div>
+          </form>
+
+          <div class="edit-sections" [class.single-editor]="editSection() !== 'overview'">
+            <details
+              class="edit-disclosure"
+              [hidden]="editSection() !== 'overview' && editSection() !== 'tags'"
+              [open]="editSection() === 'tags'"
+            >
+              <summary>
+                <span i18n="@@tagsTitle">Tags</span>
+                @if (sectionDirty('tags')) {
+                  <small class="unsaved-state" i18n="@@unsavedChanges">Unsaved changes</small>
+                } @else {
+                  <small i18n="@@savedSeparately">Saved separately</small>
+                }
+              </summary>
+              <section class="panel stack-form tag-editor" [attr.aria-busy]="tagsPending()">
+                <h3 class="sr-only" i18n="@@tagsTitle">Tags</h3>
+
+                @if (tagsError()) {
+                  <div class="flash error" role="alert">
+                    <span>{{ tagsError() }}</span>
+                    @if (tags().length === 0) {
+                      <button type="button" (click)="loadTags()" i18n="@@retry">Retry</button>
+                    }
+                  </div>
+                }
+                @if (tagsStatus()) {
+                  <p class="operation-status" role="status" aria-live="polite">
+                    {{ tagsStatus() }}
+                  </p>
+                }
+                @if (tagDraftIds().length) {
+                  <div
+                    class="tag-chips"
+                    aria-label="Selected Tags"
+                    i18n-aria-label="@@selectedTags"
+                  >
+                    @for (tag of tags(); track tag.id) {
+                      @if (tagChecked(tag.id)) {
+                        <span class="tag-chip removable">
+                          {{ tag.name }}
+                          <button
+                            type="button"
+                            [attr.aria-label]="removeTagLabel(tag)"
+                            [disabled]="tagsPending()"
+                            (click)="setTagChecked(tag.id, false)"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      }
+                    }
+                  </div>
+                }
+                @if (tags().length) {
+                  <fieldset class="tag-selection">
+                    <legend i18n="@@selectTags">Select Tags</legend>
+                    <div class="tag-choice-list">
+                      @for (tag of tags(); track tag.id) {
+                        <label>
+                          <input
+                            type="checkbox"
+                            [checked]="tagChecked(tag.id)"
+                            [disabled]="tagsPending()"
+                            (change)="setTagChecked(tag.id, $any($event.target).checked)"
+                          />
+                          <span>{{ tag.name }}</span>
+                        </label>
+                      }
+                    </div>
+                  </fieldset>
+                } @else if (!tagsLoading() && !tagsError()) {
+                  <p class="hint" i18n="@@noTagsYet">No Tags yet.</p>
+                }
+                <form
+                  class="inline-form"
+                  (ngSubmit)="createTag()"
+                  [attr.aria-busy]="tagCreatePending()"
+                >
+                  <label for="new-tag-name" i18n="@@tagName">Tag name</label>
+                  <input
+                    id="new-tag-name"
+                    name="newTagName"
+                    [(ngModel)]="newTagName"
+                    maxlength="100"
+                    [disabled]="tagCreatePending()"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    [disabled]="tagCreatePending() || !newTagName.trim()"
+                    i18n="@@createTag"
+                  >
+                    Create Tag
+                  </button>
+                </form>
+                <div class="record-actions">
+                  <button
+                    class="primary"
+                    type="button"
+                    [disabled]="tagsPending()"
+                    (click)="saveTags()"
+                    i18n="@@saveTags"
+                  >
+                    Save Tags
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="tagsPending()"
+                    (click)="cancelTagEdit()"
+                    i18n="@@cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <details class="tag-management">
+                  <summary i18n="@@manageTags">Manage Tags</summary>
+                  <ul class="compact-list">
+                    @for (tag of tags(); track tag.id) {
+                      <li>
+                        <label>
+                          <span class="sr-only" i18n="@@tagName">Tag name</span>
+                          <input
+                            [name]="'rename-tag-' + tag.id"
+                            [ngModel]="tagRenameDrafts()[tag.id]"
+                            (ngModelChange)="setTagRenameDraft(tag.id, $event)"
+                            maxlength="100"
+                            [disabled]="tagManagementPendingId() === tag.id"
+                          />
+                        </label>
+                        <small>{{ tagUsageLabel(tag.usage_count) }}</small>
+                        <button
+                          type="button"
+                          [disabled]="tagManagementPendingId() === tag.id"
+                          (click)="renameTag(tag)"
+                          i18n="@@renameTag"
+                        >
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          class="danger"
+                          [disabled]="tagManagementPendingId() === tag.id"
+                          (click)="deleteTag(tag)"
+                          i18n="@@deleteTag"
+                        >
+                          Delete Tag
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </details>
+              </section>
+            </details>
+            <details
+              class="edit-disclosure"
+              [hidden]="editSection() !== 'overview' && editSection() !== 'acquisition'"
+              [open]="editSection() === 'acquisition'"
+            >
+              <summary>
+                <span i18n="@@acquisitionTitle">Acquisition</span>
+                @if (sectionDirty('acquisition')) {
+                  <small class="unsaved-state" i18n="@@unsavedChanges">Unsaved changes</small>
+                } @else {
+                  <small i18n="@@savedSeparately">Saved separately</small>
+                }
+              </summary>
+              <form
+                class="panel stack-form"
+                (ngSubmit)="saveAcquisition()"
+                [attr.aria-busy]="acquisitionPending()"
+              >
+                <h3 class="sr-only" i18n="@@acquisitionTitle">Acquisition</h3>
+
+                @if (acquisitionError()) {
+                  <p class="flash error" role="alert">{{ acquisitionError() }}</p>
+                }
+                <label
+                  ><span i18n="@@acquisitionType">Type</span
+                  ><select name="acquisitionType" [(ngModel)]="acquisitionType">
+                    <option value="purchase" i18n="@@acquisitionPurchase">Purchase</option>
+                    <option value="gift" i18n="@@acquisitionGift">Gift</option>
+                    <option value="exchange" i18n="@@acquisitionExchange">Exchange</option>
+                    <option value="inheritance" i18n="@@acquisitionInheritance">Inheritance</option>
+                    <option value="other" i18n="@@acquisitionOther">Other</option>
+                  </select></label
+                >
+                <fieldset class="date-fields">
+                  <legend i18n="@@acquisitionDate">Date</legend>
+                  <div class="fields">
+                    <label
+                      ><span i18n="@@precision">Precision</span
+                      ><select name="acquisitionPrecision" [(ngModel)]="acquisitionPrecision">
+                        <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                        <option value="month" i18n="@@dateMonth">Month</option>
+                        <option value="year" i18n="@@dateYear">Year</option>
+                        <option value="range" i18n="@@dateRange">Range</option>
+                        <option value="approximate" i18n="@@dateApproximate">Approximate</option>
+                        <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                      </select></label
+                    >
+                    @if (acquisitionPrecision !== 'unknown') {
+                      <label
+                        ><span>
+                          @if (acquisitionPrecision === 'range') {
+                            <ng-container i18n="@@startBoundary">Start boundary</ng-container>
+                          } @else {
+                            <ng-container i18n="@@acquisitionSimpleDate"
+                              >Acquisition date</ng-container
+                            >
+                          }</span
+                        ><input name="acquisitionStart" type="date" [(ngModel)]="acquisitionStart"
+                      /></label>
+                    }
+                    @if (acquisitionPrecision === 'range') {
+                      <label
+                        ><span i18n="@@endBoundary">End boundary</span
+                        ><input name="acquisitionEnd" type="date" [(ngModel)]="acquisitionEnd"
+                      /></label>
+                    }
+                    @if (
+                      acquisitionPrecision === 'range' || acquisitionPrecision === 'approximate'
+                    ) {
+                      <label
+                        ><span i18n="@@displayText">Display text</span
+                        ><input
+                          name="acquisitionDisplay"
+                          [(ngModel)]="acquisitionDisplay"
+                          maxlength="160"
+                      /></label>
+                    }
+                  </div>
+                </fieldset>
+                <div class="fields">
+                  <label
+                    ><span i18n="@@seller">Seller</span
+                    ><input
+                      name="acquisitionSeller"
+                      [(ngModel)]="acquisitionSeller"
+                      maxlength="200" /></label
+                  ><label
+                    ><span i18n="@@source">Source</span
+                    ><input
+                      name="acquisitionSource"
+                      [(ngModel)]="acquisitionSource"
+                      maxlength="300"
+                  /></label>
+                </div>
+                <div class="money">
+                  <label
+                    ><span i18n="@@price">Price</span
+                    ><input
+                      name="acquisitionPrice"
+                      inputmode="decimal"
+                      [(ngModel)]="acquisitionPrice" /></label
+                  ><label
+                    ><span i18n="@@currency">Currency</span
+                    ><input
+                      name="acquisitionCurrency"
+                      minlength="3"
+                      maxlength="3"
+                      pattern="[A-Za-z]{3}"
+                      [(ngModel)]="acquisitionCurrency"
+                  /></label>
+                </div>
+                <label
+                  ><span i18n="@@notes">Notes</span
+                  ><textarea
+                    name="acquisitionNotes"
+                    maxlength="50000"
+                    [(ngModel)]="acquisitionNotes"
+                  ></textarea>
+                </label>
+                <div class="record-actions">
+                  <button
+                    class="primary"
+                    type="submit"
+                    [disabled]="acquisitionPending()"
+                    i18n="@@saveAcquisition"
+                  >
+                    Save acquisition
+                  </button>
+                  <button
+                    type="button"
+                    (click)="cancelAcquisitionEdit()"
+                    [disabled]="acquisitionPending()"
+                    i18n="@@cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </details>
+            <details
+              class="edit-disclosure"
+              [hidden]="editSection() !== 'overview' && editSection() !== 'packaging'"
+              [open]="editSection() === 'packaging' || packagingEditId !== ''"
+            >
+              <summary>
+                <span i18n="@@packagingTitle">Packaging</span>
+                @if (sectionDirty('packaging')) {
+                  <small class="unsaved-state" i18n="@@unsavedChanges">Unsaved changes</small>
+                } @else {
+                  <small i18n="@@savedSeparately">Saved separately</small>
+                }
+              </summary>
+              <form
+                class="panel stack-form"
+                (ngSubmit)="savePackaging()"
+                [attr.aria-busy]="packagingPending()"
+              >
+                <h3 class="sr-only" i18n="@@packagingTitle">Packaging</h3>
+
+                @if (packagingEditId) {
+                  <p class="badge" i18n="@@correctingPackaging">Correcting packaging event</p>
+                }
+                @if (packagingError()) {
+                  <p class="flash error" role="alert">{{ packagingError() }}</p>
+                }
+                <label
+                  ><span i18n="@@packagingPresence">Presence</span
+                  ><select name="packagingPresence" [(ngModel)]="packagingPresence">
+                    <option value="present" i18n="@@packagingPresent">Present</option>
+                    <option value="none" i18n="@@packagingNone">None</option>
+                    <option value="unknown" i18n="@@packagingUnknown">Unknown</option>
+                  </select></label
+                >
+                @if (packagingPresence === 'present') {
+                  <div class="fields">
+                    <label
+                      ><span i18n="@@packagingKind">Kind</span
+                      ><select name="packagingKind" [(ngModel)]="packagingKind">
+                        <option value="original" i18n="@@packagingKindOriginal">Original</option>
+                        <option value="replacement" i18n="@@packagingKindReplacement">
+                          Replacement
+                        </option>
+                        <option value="unknown" i18n="@@packagingUnknown">Unknown</option>
+                      </select></label
+                    ><label
+                      ><span i18n="@@packagingCondition">Packaging condition</span
+                      ><select name="packagingCondition" [(ngModel)]="packagingCondition">
+                        <option value="normal" i18n="@@packagingConditionNormal">Normal</option>
+                        <option value="damaged" i18n="@@packagingConditionDamaged">Damaged</option>
+                        <option value="unknown" i18n="@@packagingUnknown">Unknown</option>
+                      </select></label
+                    >
+                  </div>
+                }
+                <label
+                  ><span i18n="@@description">Description</span
+                  ><textarea
+                    name="packagingDescription"
+                    maxlength="50000"
+                    [(ngModel)]="packagingDescription"
+                  ></textarea>
+                </label>
+                <details class="additional-fields">
+                  <summary i18n="@@additionalFields">Additional fields</summary>
+                  <div class="stack-form">
+                    <fieldset class="date-fields">
+                      <legend i18n="@@packagingAcquisitionDate">Separate acquisition date</legend>
+                      <div class="fields">
+                        <label
+                          ><span i18n="@@precision">Precision</span
+                          ><select name="packagingPrecision" [(ngModel)]="packagingPrecision">
+                            <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                            <option value="month" i18n="@@dateMonth">Month</option>
+                            <option value="year" i18n="@@dateYear">Year</option>
+                            <option value="range" i18n="@@dateRange">Range</option>
+                            <option value="approximate" i18n="@@dateApproximate">
+                              Approximate
+                            </option>
+                            <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                          </select></label
+                        >
+                        @if (packagingPrecision !== 'unknown') {
+                          <label
+                            ><span i18n="@@startBoundary">Start boundary</span
+                            ><input name="packagingStart" type="date" [(ngModel)]="packagingStart"
+                          /></label>
+                        }
+                        @if (packagingPrecision === 'range') {
+                          <label
+                            ><span i18n="@@endBoundary">End boundary</span
+                            ><input name="packagingEnd" type="date" [(ngModel)]="packagingEnd"
+                          /></label>
+                        }
+                        @if (
+                          packagingPrecision === 'range' || packagingPrecision === 'approximate'
+                        ) {
+                          <label
+                            ><span i18n="@@displayText">Display text</span
+                            ><input
+                              name="packagingDisplay"
+                              [(ngModel)]="packagingDisplay"
+                              maxlength="160"
+                          /></label>
+                        }
+                      </div>
+                    </fieldset>
+                    <div class="fields">
+                      <label
+                        ><span i18n="@@seller">Seller</span
+                        ><input
+                          name="packagingSeller"
+                          [(ngModel)]="packagingSeller"
+                          maxlength="200" /></label
+                      ><label
+                        ><span i18n="@@source">Source</span
+                        ><input
+                          name="packagingSource"
+                          [(ngModel)]="packagingSource"
+                          maxlength="300"
+                      /></label>
+                    </div>
+                    <div class="money">
+                      <label
+                        ><span i18n="@@price">Price</span
+                        ><input
+                          name="packagingPrice"
+                          inputmode="decimal"
+                          [(ngModel)]="packagingPrice" /></label
+                      ><label
+                        ><span i18n="@@currency">Currency</span
+                        ><input
+                          name="packagingCurrency"
+                          minlength="3"
+                          maxlength="3"
+                          pattern="[A-Za-z]{3}"
+                          [(ngModel)]="packagingCurrency"
+                      /></label>
+                    </div>
+                    <label
+                      ><span i18n="@@notes">Notes</span
+                      ><textarea
+                        name="packagingNotes"
+                        maxlength="50000"
+                        [(ngModel)]="packagingNotes"
+                      ></textarea>
+                    </label>
+                  </div>
+                </details>
+                <div class="record-actions">
+                  <button
+                    class="primary"
+                    type="submit"
+                    [disabled]="packagingPending()"
+                    i18n="@@savePackagingDetails"
+                  >
+                    Save packaging
+                  </button>
+                  <button
+                    type="button"
+                    (click)="cancelPackagingEdit()"
+                    [disabled]="packagingPending()"
+                    i18n="@@cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </details>
+          </div>
+          @if (editSection() === 'overview' && definitions().length) {
+            <details class="edit-disclosure">
+              <summary>
+                <span i18n="@@itemCharacteristicsTitle">Characteristics</span>
+                @if (sectionDirty('characteristics')) {
+                  <small class="unsaved-state" i18n="@@unsavedChanges">Unsaved changes</small>
+                } @else {
+                  <small i18n="@@optionalSection">Optional section</small>
+                }
+              </summary>
+              <form
+                class="panel stack-form"
+                (ngSubmit)="saveCharacteristics()"
+                [attr.aria-busy]="characteristicsPending()"
+              >
+                <h3 class="sr-only" i18n="@@itemCharacteristicsTitle">Characteristics</h3>
+                @if (characteristicsError()) {
+                  <p class="flash error" role="alert">{{ characteristicsError() }}</p>
+                }
+                <div class="fields">
+                  @for (definition of definitions(); track definition.id) {
+                    @if (definition.is_active) {
+                      <div class="characteristic-field">
+                        <span [id]="'characteristic-' + definition.id">{{ definition.name }}</span>
+                        @switch (definition.value_type) {
+                          @case ('boolean') {
+                            <select
+                              [ngModel]="values()[definition.id]"
+                              (ngModelChange)="setValue(definition.id, $event)"
+                              [name]="definition.id"
+                              [attr.aria-labelledby]="'characteristic-' + definition.id"
+                            >
+                              <option [ngValue]="undefined" i18n="@@notRecorded">
+                                Not recorded
+                              </option>
+                              <option [ngValue]="true" i18n="@@yes">Yes</option>
+                              <option [ngValue]="false" i18n="@@no">No</option>
+                            </select>
+                          }
+                          @case ('select') {
+                            <select
+                              [ngModel]="values()[definition.id]"
+                              (ngModelChange)="setValue(definition.id, $event)"
+                              [name]="definition.id"
+                              [attr.aria-labelledby]="'characteristic-' + definition.id"
+                            >
+                              <option value="" i18n="@@notRecorded">Not recorded</option>
+                              @for (option of definition.options || []; track option) {
+                                <option [value]="option">{{ option }}</option>
+                              }
+                            </select>
+                          }
+                          @case ('multi_select') {
+                            <span class="checks">
+                              @for (option of definition.options || []; track option) {
+                                <label
+                                  ><input
+                                    type="checkbox"
+                                    [checked]="multiChecked(definition.id, option)"
+                                    (change)="
+                                      toggleMulti(
+                                        definition.id,
+                                        option,
+                                        $any($event.target).checked
+                                      )
+                                    "
+                                  />{{ option }}</label
+                                >
+                              }
+                            </span>
+                          }
+                          @case ('date') {
+                            @if (characteristicHistoricalDate(definition.id); as previousDate) {
+                              <small>{{ previousDate }}</small>
+                            }
+                            <input
+                              type="date"
+                              [ngModel]="characteristicDateInput(definition.id)"
+                              (ngModelChange)="setValue(definition.id, $event)"
+                              [name]="definition.id"
+                              [attr.aria-labelledby]="'characteristic-' + definition.id"
+                            />
+                          }
+                          @default {
+                            <input
+                              type="text"
+                              [ngModel]="values()[definition.id]"
+                              (ngModelChange)="setValue(definition.id, $event)"
+                              [name]="definition.id"
+                              [attr.aria-labelledby]="'characteristic-' + definition.id"
+                            />
+                          }
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+                <div class="record-actions">
+                  <button
+                    class="primary"
+                    type="submit"
+                    [disabled]="characteristicsPending()"
+                    i18n="@@saveCharacteristics"
+                  >
+                    Save characteristics
+                  </button>
+                  <button
+                    type="button"
+                    (click)="cancelCharacteristicsEdit()"
+                    [disabled]="characteristicsPending()"
+                    i18n="@@cancel"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </details>
+          }
+        </section>
+      }
+    </ng-template>
+
+    @if (!editing()) {
+      <section
+        class="collector-record"
+        aria-label="Item details"
+        i18n-aria-label="@@collectorRecordTitle"
+      >
+        <div class="info-grid">
+          @if (current.production_date) {
+            <article class="info-card">
+              <span i18n="@@productionDate">Production date</span
+              ><strong>{{ dateLabel(current.production_date) }}</strong>
+            </article>
+          }
+          @if (acquisition(); as acquired) {
+            <article class="info-card">
+              <span i18n="@@acquisitionTitle">Acquisition</span
+              ><strong>{{ acquisitionTypeLabel(acquired.acquisition_type) }}</strong>
+              <small>{{ dateLabel(acquired.date) }}</small>
+              @if (acquired.seller_name) {
+                <small><span i18n="@@seller">Seller</span>: {{ acquired.seller_name }}</small>
+              }
+              @if (acquired.source) {
+                <small><span i18n="@@source">Source</span>: {{ acquired.source }}</small>
+              }
+              @if (acquired.price && acquired.currency) {
+                <small>{{ money(acquired.price, acquired.currency) }}</small>
+              }
+              @if (acquired.notes) {
+                <small>{{ acquired.notes }}</small>
+              }
+            </article>
+          }
+          @for (valuation of currentValuations(); track valuation.currency) {
+            <article class="info-card">
+              <span i18n="@@currentValuation">Current valuation</span
+              ><strong>{{ money(valuation.amount, valuation.currency) }}</strong
+              ><small>{{ dateLabel(valuation.date) }}</small>
+            </article>
+          }
+          @if (categoryName()) {
+            <article class="info-card">
+              <span i18n="@@category">Category</span><strong>{{ categoryName() }}</strong>
+            </article>
+          }
+          @if (current.article_number) {
+            <article class="info-card">
+              <span i18n="@@articleNumber">Article number</span
+              ><strong>{{ current.article_number }}</strong>
+            </article>
+          }
+          @if (packaging(); as box) {
+            <article class="info-card">
+              <span i18n="@@packagingTitle">Packaging</span
+              ><strong>{{ eventTypeLabel(box.presence) }}</strong>
+              @if (box.presence === 'present') {
+                <small
+                  >{{ packagingKindLabel(box.kind) }} ·
+                  {{ packagingConditionLabel(box.condition) }}</small
+                >
+              }
+              @if (box.description) {
+                <small>{{ box.description }}</small>
+              }
+              @if (box.acquired_date) {
+                <small>{{ dateLabel(box.acquired_date) }}</small>
+              }
+            </article>
+          }
+          @if (activeDisposition(); as disposition) {
+            <article class="info-card disposition-card">
+              <span i18n="@@dispositionTitle">Disposition</span>
+              <strong>{{ dispositionLabel(disposition.kind) }}</strong>
+              <small>{{ dateLabel(disposition.date) }}</small>
+              @if (disposition.amount && disposition.currency) {
+                <small>{{ money(disposition.amount, disposition.currency) }}</small>
+              }
+              @if (disposition.counterparty) {
+                <small>{{ disposition.counterparty }}</small>
+              }
+              @if (disposition.channel) {
+                <small><span i18n="@@channel">Channel</span>: {{ disposition.channel }}</small>
+              }
+              @if (disposition.notes) {
+                <small>{{ disposition.notes }}</small>
+              }
+            </article>
+          }
+        </div>
+        @if (current.description) {
+          <article class="text-card">
+            <h2 i18n="@@description">Description</h2>
+            <p>{{ current.description }}</p>
+          </article>
+        }
+        @if (current.private_notes) {
+          <article class="text-card private-note">
+            <h2 i18n="@@privateNotes">Private notes</h2>
+            <p>{{ current.private_notes }}</p>
+          </article>
+        }
+        @if (
+          !current.production_date &&
+          !acquisition() &&
+          !currentValuations().length &&
+          !categoryName() &&
+          !current.article_number &&
+          !packaging() &&
+          !activeDisposition() &&
+          !current.description &&
+          !current.private_notes
+        ) {
+          <p class="empty-state" i18n="@@emptyOverview">
+            No additional information has been recorded yet.
+          </p>
+        }
+      </section>
+      @if (timelineLoading()) {
+        <section class="collector-section history-state" aria-busy="true">
+          <p role="status" i18n="@@historyLoading">Loading chronological history…</p>
+        </section>
+      } @else if (timelineError()) {
+        <section class="collector-section history-state">
+          <div class="inline-error" role="alert">
+            <span i18n="@@historyLoadError">Chronological history could not be loaded.</span>
+            <button type="button" (click)="retryHistory()" i18n="@@retry">Retry</button>
+          </div>
+        </section>
+      } @else if (!workspace.demo && !timeline().length) {
+        <section class="collector-section history-state">
+          <p class="empty-state" i18n="@@historyEmpty">
+            No history has been recorded for this item yet.
+          </p>
+        </section>
+      }
+      @if (hasSecondaryInformation(current)) {
+        <details class="collector-section collector-facts additional-details item-additional">
+          <summary i18n="@@additionalInformation">Additional</summary>
+          <div class="additional-details-content">
+            @if (hasAdvancedFields(current)) {
+              <section class="read-section advanced-facts">
+                <dl class="read-list">
+                  @if (current.prototype_brand) {
+                    <div>
+                      <dt i18n="@@prototypeBrand">Prototype brand</dt>
+                      <dd>{{ current.prototype_brand }}</dd>
+                    </div>
+                  }
+                  @if (current.prototype_model) {
+                    <div>
+                      <dt i18n="@@prototypeModel">Prototype model</dt>
+                      <dd>{{ current.prototype_model }}</dd>
+                    </div>
+                  }
+                  @if (current.series) {
+                    <div>
+                      <dt i18n="@@series">Series</dt>
+                      <dd>{{ current.series }}</dd>
+                    </div>
+                  }
+                  @if (current.vehicle_type) {
+                    <div>
+                      <dt i18n="@@vehicleType">Vehicle type</dt>
+                      <dd>{{ current.vehicle_type }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            }
+            @if (hasRecordedCharacteristics()) {
+              <section class="read-section characteristic-facts">
+                <div class="section-heading">
+                  <h2 i18n="@@characteristicsTitle">Custom characteristics</h2>
+                  @if (!current.deleted_at) {
+                    <button type="button" (click)="startEdit()" i18n="@@editCharacteristics">
+                      Edit characteristics
+                    </button>
+                  }
+                </div>
+                <dl class="read-list">
+                  @for (definition of definitions(); track definition.id) {
+                    @if (characteristicValue(definition)) {
+                      <div>
+                        <dt>{{ definition.name }}</dt>
+                        <dd>{{ characteristicValue(definition) }}</dd>
+                      </div>
+                    }
+                  }
+                </dl>
+              </section>
+            }
+            @if (timeline().length) {
+              <section
+                class="read-section unified-history"
+                [attr.aria-busy]="timelineLoading() || historyActionPending()"
+                aria-labelledby="unified-history-title"
+              >
+                <h2 id="unified-history-title" i18n="@@chronologicalHistory">
+                  Chronological history
+                </h2>
+                <p class="history-definition" i18n="@@currentVsHistoryHelp">
+                  Current facts appear above. This history shows what happened over time.
+                </p>
+                @if (historyDetailsUnavailable()) {
+                  <div class="inline-error" role="alert">
+                    <span i18n="@@historyDetailsUnavailable"
+                      >Some event details are temporarily unavailable.</span
+                    >
+                    <button type="button" (click)="retryHistory()" i18n="@@retry">Retry</button>
+                  </div>
+                }
+                <ol class="timeline owner-timeline">
+                  @for (entry of timeline(); track entry.kind + entry.source_id) {
+                    <li [class.voided-entry]="entry.status === 'voided'">
+                      <div class="timeline-heading">
+                        <div>
+                          <span class="timeline-source">{{ timelineKindLabel(entry.kind) }}</span>
+                          <strong>{{ timelineEventLabel(entry) }}</strong>
+                        </div>
+                        <time>{{ dateLabel(entry.date) }}</time>
+                      </div>
+                      <div class="timeline-statuses">
+                        @if (timelineEntryIsCurrent(entry)) {
+                          <span class="badge" i18n="@@currentHistoryState">Current</span>
+                        }
+                        @if (entry.status !== 'active') {
+                          <span class="badge muted">{{ statusLabel(entry.status) }}</span>
+                        }
+                      </div>
+
+                      @switch (entry.kind) {
+                        @case ('acquisition') {
+                          @if (acquisitionFor(entry); as record) {
+                            <dl class="timeline-facts">
+                              @if (record.seller_name) {
+                                <div>
+                                  <dt i18n="@@seller">Seller</dt>
+                                  <dd>{{ record.seller_name }}</dd>
+                                </div>
+                              }
+                              @if (record.source) {
+                                <div>
+                                  <dt i18n="@@source">Source</dt>
+                                  <dd>{{ record.source }}</dd>
+                                </div>
+                              }
+                              @if (record.price && record.currency) {
+                                <div>
+                                  <dt i18n="@@amountColumn">Amount</dt>
+                                  <dd>{{ money(record.price, record.currency) }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (record.notes) {
+                              <p>{{ record.notes }}</p>
+                            }
+                          }
+                        }
+                        @case ('packaging') {
+                          @if (packagingFor(entry); as record) {
+                            @if (record.description) {
+                              <p>{{ record.description }}</p>
+                            }
+                            <dl class="timeline-facts">
+                              @if (record.presence === 'present') {
+                                <div>
+                                  <dt i18n="@@packagingKind">Kind</dt>
+                                  <dd>{{ packagingKindLabel(record.kind) }}</dd>
+                                </div>
+                                <div>
+                                  <dt i18n="@@packagingCondition">Packaging condition</dt>
+                                  <dd>{{ packagingConditionLabel(record.condition) }}</dd>
+                                </div>
+                              }
+                              @if (record.seller_name) {
+                                <div>
+                                  <dt i18n="@@seller">Seller</dt>
+                                  <dd>{{ record.seller_name }}</dd>
+                                </div>
+                              }
+                              @if (record.source) {
+                                <div>
+                                  <dt i18n="@@source">Source</dt>
+                                  <dd>{{ record.source }}</dd>
+                                </div>
+                              }
+                              @if (record.acquisition_price && record.currency) {
+                                <div>
+                                  <dt i18n="@@amountColumn">Amount</dt>
+                                  <dd>{{ money(record.acquisition_price, record.currency) }}</dd>
+                                </div>
+                              }
+                              @if (record.void_reason) {
+                                <div>
+                                  <dt i18n="@@voidReason">Reason for correction</dt>
+                                  <dd>{{ record.void_reason }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (record.notes) {
+                              <p>{{ record.notes }}</p>
+                            }
+                            @if (!record.voided_at) {
+                              <div class="record-actions">
+                                <button
+                                  type="button"
+                                  (click)="startPackagingCorrection(record)"
+                                  [disabled]="historyActionPending()"
+                                  i18n="@@correct"
+                                >
+                                  Correct
+                                </button>
+                                <button
+                                  type="button"
+                                  (click)="voidPackaging(record)"
+                                  [disabled]="historyActionPending()"
+                                  i18n="@@void"
+                                >
+                                  Void
+                                </button>
+                              </div>
+                            }
+                          }
+                        }
+                        @case ('valuation') {
+                          @if (valuationFor(entry); as record) {
+                            <p class="timeline-value">
+                              {{ money(record.amount, record.currency) }}
+                            </p>
+                            <dl class="timeline-facts">
+                              @if (record.source) {
+                                <div>
+                                  <dt i18n="@@valuationSource">Valuation source</dt>
+                                  <dd>{{ record.source }}</dd>
+                                </div>
+                              }
+                              @if (valuationCorrectionLabel(record)) {
+                                <div>
+                                  <dt i18n="@@correctionStatus">Correction</dt>
+                                  <dd>{{ valuationCorrectionLabel(record) }}</dd>
+                                </div>
+                              }
+                              @if (record.void_reason) {
+                                <div>
+                                  <dt i18n="@@voidReason">Reason for correction</dt>
+                                  <dd>{{ record.void_reason }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (record.notes) {
+                              <p>{{ record.notes }}</p>
+                            }
+                            @if (!record.voided_at) {
+                              <div class="record-actions">
+                                <button
+                                  type="button"
+                                  (click)="startValuationCorrection(record)"
+                                  [disabled]="historyActionPending()"
+                                  i18n="@@correct"
+                                >
+                                  Correct
+                                </button>
+                                <button
+                                  type="button"
+                                  (click)="voidValuation(record)"
+                                  [disabled]="historyActionPending()"
+                                  i18n="@@void"
+                                >
+                                  Void
+                                </button>
+                              </div>
+                            }
+                          }
+                        }
+                        @case ('disposition') {
+                          @if (dispositionFor(entry); as record) {
+                            <dl class="timeline-facts">
+                              @if (record.amount && record.currency) {
+                                <div>
+                                  <dt i18n="@@amountColumn">Amount</dt>
+                                  <dd>{{ money(record.amount, record.currency) }}</dd>
+                                </div>
+                              }
+                              @if (record.counterparty) {
+                                <div>
+                                  <dt i18n="@@counterparty">Counterparty</dt>
+                                  <dd>{{ record.counterparty }}</dd>
+                                </div>
+                              }
+                              @if (record.channel) {
+                                <div>
+                                  <dt i18n="@@channel">Channel</dt>
+                                  <dd>{{ record.channel }}</dd>
+                                </div>
+                              }
+                              @if (dispositionCorrectionLabel(record)) {
+                                <div>
+                                  <dt i18n="@@correctionStatus">Correction</dt>
+                                  <dd>{{ dispositionCorrectionLabel(record) }}</dd>
+                                </div>
+                              }
+                              @if (record.void_reason) {
+                                <div>
+                                  <dt i18n="@@voidReason">Reason for correction</dt>
+                                  <dd>{{ record.void_reason }}</dd>
+                                </div>
+                              }
+                            </dl>
+                            @if (record.notes) {
+                              <p>{{ record.notes }}</p>
+                            }
+                          }
+                        }
+                        @case ('custom_event') {
+                          @if (entry.title) {
+                            <p class="timeline-title">{{ entry.title }}</p>
+                          }
+                          @if (entry.notes) {
+                            <p>{{ entry.notes }}</p>
+                          }
+                          @if (customEventFor(entry); as record) {
+                            <div class="record-actions">
+                              <button
+                                type="button"
+                                (click)="editCustomEvent(record)"
+                                [disabled]="historyActionPending()"
+                                i18n="@@edit"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                (click)="deleteCustomEvent(record)"
+                                [disabled]="historyActionPending()"
+                                i18n="@@voidEvent"
+                              >
+                                Void event
+                              </button>
+                            </div>
+                          }
+                        }
+                      }
+
+                      @if (
+                        entry.kind !== 'custom_event' &&
+                        !acquisitionFor(entry) &&
+                        !packagingFor(entry) &&
+                        !valuationFor(entry) &&
+                        !dispositionFor(entry) &&
+                        !customEventFor(entry)
+                      ) {
+                        @if (entry.title) {
+                          <p class="timeline-title">{{ entry.title }}</p>
+                        }
+                        @if (entry.amount && entry.currency) {
+                          <p class="timeline-value">{{ money(entry.amount, entry.currency) }}</p>
+                        }
+                        @if (entry.notes) {
+                          <p>{{ entry.notes }}</p>
+                        }
+                      }
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
+          </div>
+        </details>
+      }
+      @if (!workspace.demo && photoManagement()) {
+        <div class="photo-management-backdrop" [attr.inert]="unsavedDialogOpen() ? '' : null">
+          <section
+            appDialogFocus
+            class="photo-management"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="photo-management-title"
+            tabindex="-1"
+            [attr.aria-busy]="mediaDialogBusy() || mediaLoading() || publicPhotoLoading()"
+          >
+            <div class="dialog-heading">
+              <h2 id="photo-management-title" i18n="@@managePhotos">Manage photos</h2>
+              <button
+                type="button"
+                data-media-dialog-focus
+                [disabled]="mediaDialogBusy()"
+                (click)="closePhotoManagement()"
+                i18n="@@doneManagingPhotos"
+              >
+                Close
+              </button>
+            </div>
+            @if (publicPhotoDirty()) {
+              <p class="operation-status" role="status" i18n="@@unsavedChanges">Unsaved changes</p>
+            }
+            @if (mediaActionError()) {
+              <p class="operation-error media-feedback" role="alert">{{ mediaActionError() }}</p>
+            }
+            @if (mediaMessage()) {
+              <p class="operation-status media-feedback" role="status">{{ mediaMessage() }}</p>
+            }
+            @if (!current.archived_at) {
+              <div class="photo-showcase-heading">
+                <h3 i18n="@@publicPhotoTitle">Photos in the public showcase</h3>
+                @if (publicPhotoLoading() && !publicPhotoState()) {
+                  <p role="status" i18n="@@publicPhotoLoading">Loading your photo selection…</p>
+                } @else if (publicPhotoState(); as publicPhotos) {
+                  <p i18n="@@publicPhotoHelp">
+                    Choose individual photos and a cover. Your personal main photo is managed
+                    separately.
+                  </p>
+                  @if (!publicPhotos.effectively_public) {
+                    @if (publicPhotos.image_mode === 'catalogue_only') {
+                      <p i18n="@@publicPhotoCatalogueMode">
+                        This collection uses Catalogue images. Your selection will be kept for when
+                        you switch to your photos.
+                      </p>
+                    } @else {
+                      <p i18n="@@publicPhotoHidden">
+                        Your selected photos will appear when your profile, collection and model are
+                        public.
+                      </p>
+                    }
+                    <a
+                      [routerLink]="['/collections']"
+                      [queryParams]="{
+                        collection: publicPhotos.collection_id,
+                        settings: 'showcase',
+                      }"
+                      i18n="@@publicPhotoShowcaseSettings"
+                      >Showcase settings</a
+                    >
+                  }
+                }
+              </div>
+            }
+            @if (publicPhotoError()) {
+              <div class="operation-error media-feedback" role="alert">
+                <span>{{ publicPhotoError() }}</span>
+                @if (!publicPhotoState() || publicPhotoConflict()) {
+                  <button
+                    type="button"
+                    [disabled]="publicPhotoLoading()"
+                    (click)="refreshPublicPhotoSelection()"
+                    i18n="@@retry"
+                  >
+                    Retry
+                  </button>
+                }
+              </div>
+            }
+            @if (mediaLoadError()) {
+              <div class="operation-error media-feedback" role="alert">
+                <span i18n="@@mediaLoadError">Could not load private photos.</span>
+                <button type="button" (click)="retryMediaLoad()" i18n="@@retry">Retry</button>
+              </div>
+            } @else if (mediaStillProcessing()) {
+              <div class="operation-status media-feedback" role="status">
+                <span i18n="@@mediaStillProcessing"
+                  >Some photos are still processing. Refresh their status when you are ready.</span
+                >
+                <button type="button" (click)="retryMediaLoad()" i18n="@@mediaRefreshStatus">
+                  Refresh status
+                </button>
+              </div>
+            }
+            <label class="upload-button" [class.disabled]="uploading() || activeMediaCount() >= 10"
+              ><span>
+                @if (uploading()) {
+                  <span i18n="@@mediaUploading">Uploading…</span>
+                } @else {
+                  <span i18n="@@mediaAddPhotos">Add photos</span>
+                }</span
+              ><input
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+                [disabled]="uploading() || activeMediaCount() >= 10"
+                (change)="uploadFiles($event)" /></label
+            ><small i18n="@@mediaLimits"
+              >JPEG, PNG, WebP, HEIC or HEIF · up to 20 MiB · 10 photos</small
+            >
+            @if (activeMediaCount() >= 10) {
+              <p class="operation-status media-feedback" role="status" i18n="@@mediaLimitReached">
+                An item can have at most 10 active photos.
+              </p>
+            }
+            @if (!mediaLoading() && !mediaLoadError() && media().length === 0) {
+              <p class="operation-status" i18n="@@publicPhotoEmpty">
+                Add a photo to choose it for your showcase.
+              </p>
+            }
+            <div class="manage-grid">
+              @for (photo of media(); track photo.id) {
+                <article
+                  class="manage-card"
+                  [class.publicly-selected]="publicPhotoIds().includes(photo.id)"
+                  [attr.data-media-id]="photo.id"
+                  [attr.aria-busy]="mediaRowPending(photo.id)"
+                >
+                  <div class="manage-preview">
+                    @if (derivative(photo, 'thumbnail'); as thumbnail) {
+                      <img
+                        [src]="thumbnail.url"
+                        [alt]="current.name + ' — ' + photoTypeLabel(photo.photo_type)"
+                        (error)="recoverMediaImage(photo, 'thumbnail')"
+                      />
+                    } @else {
+                      <div class="manage-placeholder">
+                        @if (photo.processing_status === 'ready') {
+                          <span i18n="@@mediaPhotoUnavailable">Photo unavailable</span>
+                        } @else {
+                          {{ mediaStatusLabel(photo) }}
+                        }
+                      </div>
+                    }
+                  </div>
+                  <div class="manage-public-photo">
+                    @if (
+                      publicPhotoState() &&
+                      photo.processing_status === 'ready' &&
+                      !current.archived_at
+                    ) {
+                      <label>
+                        <input
+                          #publicCheckbox
+                          type="checkbox"
+                          [checked]="publicPhotoIds().includes(photo.id)"
+                          [disabled]="publicPhotoLoading() || mediaDialogBusy()"
+                          [attr.aria-label]="publicPhotoControlLabel(photo, 'selected')"
+                          (change)="togglePublicPhoto(photo, publicCheckbox.checked)"
+                        />
+                        <span i18n="@@publicPhotoSelected">Show publicly</span>
+                      </label>
+                      @if (publicPhotoIds().includes(photo.id)) {
+                        <label>
+                          <input
+                            type="radio"
+                            name="public-cover"
+                            [checked]="publicPhotoCover() === photo.id"
+                            [disabled]="publicPhotoLoading() || mediaDialogBusy()"
+                            [attr.aria-label]="publicPhotoControlLabel(photo, 'cover')"
+                            (change)="choosePublicPhotoCover(photo)"
+                          />
+                          <span i18n="@@publicPhotoCover">Public cover</span>
+                        </label>
+                      }
+                    }
+                  </div>
+                  <label class="manage-photo-type">
+                    <span i18n="@@photoTypeField">Photo type</span>
+                    <select
+                      [ngModel]="photo.photo_type"
+                      (ngModelChange)="changePhotoType(photo, $event)"
+                      [name]="'photo-type-' + photo.id"
+                      [attr.aria-label]="photoTypeControlLabel(photo)"
+                      [disabled]="mediaRowPending(photo.id) || mediaReorderPending()"
+                    >
+                      <option [ngValue]="null" i18n="@@photoTypeUnspecified">Not specified</option>
+                      <option value="general" i18n="@@photoGeneral">General</option>
+                      <option value="front" i18n="@@photoFront">Front</option>
+                      <option value="rear" i18n="@@photoRear">Rear</option>
+                      <option value="side" i18n="@@photoSide">Side</option>
+                      <option value="bottom" i18n="@@photoBottom">Bottom</option>
+                      <option value="interior" i18n="@@photoInterior">Interior</option>
+                      <option value="packaging" i18n="@@photoPackaging">Packaging</option>
+                      <option value="marking" i18n="@@photoMarking">Marking</option>
+                      <option value="defect" i18n="@@photoDefect">Defect</option>
+                      <option value="other" i18n="@@photoOther">Other</option>
+                    </select>
+                  </label>
+                  <div class="media-actions">
+                    <button
+                      type="button"
+                      (click)="movePhoto(photo, -1)"
+                      [disabled]="
+                        mediaReorderPending() || mediaAnyRowPending() || !canMovePhoto(photo, -1)
+                      "
+                      [attr.aria-label]="movePhotoLeftLabel(photo)"
+                    >
+                      ←</button
+                    ><button
+                      type="button"
+                      (click)="movePhoto(photo, 1)"
+                      [disabled]="
+                        mediaReorderPending() || mediaAnyRowPending() || !canMovePhoto(photo, 1)
+                      "
+                      [attr.aria-label]="movePhotoRightLabel(photo)"
+                    >
+                      →
+                    </button>
+                    @if (photo.processing_status === 'awaiting_upload') {
+                      <button
+                        type="button"
+                        [disabled]="mediaRowPending(photo.id) || mediaReorderPending()"
+                        (click)="retryFinalization(photo)"
+                        [attr.aria-label]="retryPhotoFinalizationLabel(photo)"
+                        i18n="@@mediaRetryFinalization"
+                      >
+                        Retry finalization
+                      </button>
+                    }
+                    <button
+                      class="danger"
+                      type="button"
+                      [disabled]="mediaRowPending(photo.id) || mediaReorderPending()"
+                      (click)="removePhoto(photo)"
+                      [attr.aria-label]="deletePhotoLabel(photo)"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <div class="manage-primary">
+                    @if (photo.is_primary) {
+                      <small class="badge" i18n="@@mediaPrimaryBadge">Primary</small>
+                    } @else if (photo.processing_status === 'ready') {
+                      <button
+                        type="button"
+                        [disabled]="
+                          mediaPrimaryPending() ||
+                          mediaReorderPending() ||
+                          mediaRowPending(photo.id)
+                        "
+                        (click)="setPrimary(photo)"
+                        [attr.aria-label]="makePhotoPrimaryLabel(photo)"
+                        i18n="@@mediaMakePrimary"
+                      >
+                        Make primary
+                      </button>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+            @if (publicPhotoState(); as publicPhotos) {
+              @if (media().length > 0 && !current.archived_at) {
+                <div class="photo-showcase-actions">
+                  <div aria-live="polite">
+                    @if (publicPhotoStatus()) {
+                      <p class="operation-status">{{ publicPhotoStatus() }}</p>
+                    }
+                    @if (publicPhotos.effectively_public) {
+                      <p i18n="@@publicPhotoVisibleCount">
+                        Photos visitors will see: {{ publicPhotoIds().length }}.
+                      </p>
+                    } @else {
+                      <p i18n="@@publicPhotoStoredCount">
+                        Photos selected for a future showcase: {{ publicPhotoIds().length }}.
+                      </p>
+                    }
+                  </div>
+                  <button
+                    class="primary"
+                    type="button"
+                    (click)="savePublicPhotos()"
+                    [disabled]="
+                      !publicPhotoDirty() ||
+                      publicPhotoLoading() ||
+                      mediaDialogBusy() ||
+                      publicPhotoConflict()
+                    "
+                  >
+                    @if (publicPhotoPending()) {
+                      <span i18n="@@publicPhotoSaving">Saving selection…</span>
+                    } @else {
+                      <span i18n="@@publicPhotoSave">Save photo selection</span>
+                    }
+                  </button>
+                </div>
+              }
+            }
+          </section>
+        </div>
+      }
+    }
+
+    @if (dialog()) {
+      <div class="dialog-backdrop">
+        <section
+          appDialogFocus
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dialog-title"
+        >
+          <div class="dialog-heading">
+            <h2 id="dialog-title">
+              @switch (dialog()) {
+                @case ('valuation') {
+                  @if (valuationCorrectionId) {
+                    <span i18n="@@correctValuationHeading">Correct valuation</span>
+                  } @else {
+                    <span i18n="@@addValuation">Add valuation</span>
+                  }
+                }
+                @case ('event') {
+                  @if (customEventEditId) {
+                    <span i18n="@@editEventHeading">Edit event</span>
+                  } @else {
+                    <span i18n="@@addEventAction">Add event</span>
+                  }
+                }
+                @case ('void-disposition') {
+                  <span i18n="@@voidDispositionShort">Void disposition</span>
+                }
+                @case ('remove') {
+                  <span i18n="@@removeItemTitle">Remove model</span>
+                }
+                @default {
+                  <span>{{ dispositionLabel(dispositionKind) }}</span>
+                }
+              }
+            </h2>
+            <button
+              type="button"
+              (click)="closeDialog()"
+              [disabled]="historyActionPending()"
+              aria-label="Close"
+              i18n-aria-label="@@close"
+            >
+              ×
+            </button>
+          </div>
+          @if (historyActionError()) {
+            <p class="flash error dialog-error" role="alert">{{ historyActionError() }}</p>
+          }
+          @if (dialog() === 'valuation') {
+            <form
+              class="stack-form"
+              (ngSubmit)="saveValuation()"
+              [attr.aria-busy]="historyActionPending()"
+            >
+              <div class="money">
+                <label
+                  ><span i18n="@@valuationAmount">Amount</span
+                  ><input
+                    name="valuationAmount"
+                    inputmode="decimal"
+                    [(ngModel)]="valuationAmount"
+                    required /></label
+                ><label
+                  ><span i18n="@@currency">Currency</span
+                  ><input
+                    name="valuationCurrency"
+                    maxlength="3"
+                    [(ngModel)]="valuationCurrency"
+                    required
+                /></label>
+              </div>
+              <fieldset class="date-fields">
+                <legend i18n="@@valuationDate">Valuation date</legend>
+                <div class="fields">
+                  <label
+                    ><span i18n="@@precision">Precision</span
+                    ><select name="valuationPrecision" [(ngModel)]="valuationPrecision">
+                      <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                      <option value="month" i18n="@@dateMonth">Month</option>
+                      <option value="year" i18n="@@dateYear">Year</option>
+                      <option value="range" i18n="@@dateRange">Range</option>
+                      <option value="approximate" i18n="@@dateApproximate">Approximate</option>
+                      <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                    </select></label
+                  >
+                  @if (valuationPrecision !== 'unknown') {
+                    <label
+                      ><span i18n="@@startBoundary">Start boundary</span
+                      ><input
+                        name="valuationStart"
+                        type="date"
+                        [(ngModel)]="valuationStart"
+                        required
+                    /></label>
+                  }
+                  @if (valuationPrecision === 'range') {
+                    <label
+                      ><span i18n="@@endBoundary">End boundary</span
+                      ><input name="valuationEnd" type="date" [(ngModel)]="valuationEnd"
+                    /></label>
+                  }
+                  @if (valuationPrecision === 'range' || valuationPrecision === 'approximate') {
+                    <label
+                      ><span i18n="@@displayText">Display text</span
+                      ><input name="valuationDisplay" [(ngModel)]="valuationDisplay"
+                    /></label>
+                  }
+                </div>
+              </fieldset>
+              <label
+                ><span i18n="@@valuationSource">Valuation source</span
+                ><input name="valuationSource" [(ngModel)]="valuationSource" /></label
+              ><label
+                ><span i18n="@@notes">Notes</span
+                ><textarea name="valuationNotes" [(ngModel)]="valuationNotes"></textarea>
+              </label>
+              @if (valuationCorrectionId) {
+                <label
+                  ><span i18n="@@correctionReason">Correction reason</span
+                  ><input
+                    name="valuationCorrectionReason"
+                    [(ngModel)]="valuationCorrectionReason"
+                    required
+                /></label>
+              }
+              <button class="primary" type="submit" [disabled]="historyActionPending()">
+                @if (valuationCorrectionId) {
+                  <span i18n="@@saveCorrection">Save correction</span>
+                } @else {
+                  <span i18n="@@addValuation">Add valuation</span>
+                }
+              </button>
+            </form>
+          }
+          @if (dialog() === 'disposition') {
+            <form
+              class="stack-form"
+              (ngSubmit)="dispose()"
+              [attr.aria-busy]="historyActionPending()"
+            >
+              <p i18n="@@dispositionSeparateHelp">
+                This ends active ownership but does not archive the item. It will remain in Former
+                Items.
+              </p>
+              <fieldset class="date-fields">
+                <legend i18n="@@dispositionDate">Disposition date</legend>
+                <div class="fields">
+                  <label
+                    ><span i18n="@@precision">Precision</span
+                    ><select name="dispositionPrecision" [(ngModel)]="dispositionPrecision">
+                      <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                      <option value="month" i18n="@@dateMonth">Month</option>
+                      <option value="year" i18n="@@dateYear">Year</option>
+                      <option value="range" i18n="@@dateRange">Range</option>
+                      <option value="approximate" i18n="@@dateApproximate">Approximate</option>
+                      <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                    </select></label
+                  >
+                  @if (dispositionPrecision !== 'unknown') {
+                    <label
+                      ><span i18n="@@startBoundary">Start boundary</span
+                      ><input
+                        name="dispositionStart"
+                        type="date"
+                        [(ngModel)]="dispositionStart"
+                        required
+                    /></label>
+                  }
+                  @if (dispositionPrecision === 'range') {
+                    <label
+                      ><span i18n="@@endBoundary">End boundary</span
+                      ><input name="dispositionEnd" type="date" [(ngModel)]="dispositionEnd"
+                    /></label>
+                  }
+                  @if (dispositionPrecision === 'range' || dispositionPrecision === 'approximate') {
+                    <label
+                      ><span i18n="@@displayText">Display text</span
+                      ><input name="dispositionDisplay" [(ngModel)]="dispositionDisplay"
+                    /></label>
+                  }
+                </div>
+              </fieldset>
+              @if (dispositionKind === 'sale') {
+                <div class="money">
+                  <label
+                    ><span i18n="@@saleAmount">Sale proceeds (optional)</span
+                    ><input
+                      name="dispositionAmount"
+                      inputmode="decimal"
+                      [(ngModel)]="dispositionAmount" /></label
+                  ><label
+                    ><span i18n="@@currency">Currency</span
+                    ><input
+                      name="dispositionCurrency"
+                      maxlength="3"
+                      [(ngModel)]="dispositionCurrency"
+                  /></label>
+                </div>
+              }
+              @if (dispositionKind !== 'lost') {
+                <label
+                  ><span i18n="@@counterparty">Counterparty</span
+                  ><input name="dispositionCounterparty" [(ngModel)]="dispositionCounterparty"
+                /></label>
+              }
+              <label
+                ><span i18n="@@channel">Channel</span
+                ><input name="dispositionChannel" [(ngModel)]="dispositionChannel" /></label
+              ><label
+                ><span i18n="@@notes">Notes</span
+                ><textarea name="dispositionNotes" [(ngModel)]="dispositionNotes"></textarea></label
+              ><button
+                class="primary"
+                type="submit"
+                [disabled]="historyActionPending()"
+                i18n="@@confirmDisposition"
+              >
+                Review and confirm disposition
+              </button>
+            </form>
+          }
+          @if (dialog() === 'remove') {
+            <div class="stack-form" [attr.aria-busy]="historyActionPending()">
+              @if (removeStep() === 'choice') {
+                <p i18n="@@removeItemQuestion">What happened to this model?</p>
+                @if (!workspace.demo) {
+                  <button
+                    class="primary"
+                    type="button"
+                    data-dialog-initial-focus
+                    data-remove-outcome-choice
+                    (click)="chooseRemovalOutcome()"
+                    i18n="@@removeNoLongerOwned"
+                  >
+                    I no longer own this model
+                  </button>
+                }
+                <button
+                  type="button"
+                  data-remove-mistake-choice
+                  [attr.data-dialog-initial-focus]="workspace.demo ? '' : null"
+                  (click)="chooseMistakenEntry()"
+                  i18n="@@removeAddedByMistake"
+                >
+                  I added it by mistake
+                </button>
+              } @else if (removeStep() === 'outcome') {
+                <p i18n="@@removeOutcomeHelp">
+                  Record what happened. The model will remain in Former Items with its history.
+                </p>
+                <div class="form-actions">
+                  <button
+                    type="button"
+                    data-remove-outcome-first
+                    (click)="openDisposition('sale')"
+                    i18n="@@sellAction"
+                  >
+                    Sell
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openDisposition('exchange')"
+                    i18n="@@exchangeAction"
+                  >
+                    Exchange
+                  </button>
+                  <button type="button" (click)="openDisposition('gift')" i18n="@@giftAction">
+                    Gift
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openDisposition('other')"
+                    i18n="@@otherDispositionAction"
+                  >
+                    Other disposition
+                  </button>
+                </div>
+                <button type="button" (click)="resetRemoveChoice()" i18n="@@backAction">
+                  Back
+                </button>
+              } @else {
+                <p i18n="@@mistakenRemovalRecovery">
+                  The model will move to Recently Deleted. You can restore this same record for 30
+                  days.
+                </p>
+                <p class="warning" i18n="@@mistakenRemovalConsequences">
+                  After that, the record, personal photos and history are permanently deleted.
+                  Existing public, share-link or Exchange access may become effective again after
+                  restore only if it is still valid; revoked access stays revoked.
+                </p>
+                <div class="form-actions">
+                  <button
+                    class="danger"
+                    type="button"
+                    data-remove-confirm
+                    (click)="confirmMistakenRemoval()"
+                    [disabled]="historyActionPending()"
+                    i18n="@@moveToRecentlyDeleted"
+                  >
+                    Move to Recently Deleted
+                  </button>
+                  <button
+                    type="button"
+                    (click)="resetRemoveChoice()"
+                    [disabled]="historyActionPending()"
+                    i18n="@@backAction"
+                  >
+                    Back
+                  </button>
+                </div>
+              }
+            </div>
+          }
+          @if (dialog() === 'event') {
+            <form
+              class="stack-form"
+              (ngSubmit)="saveCustomEvent()"
+              [attr.aria-busy]="historyActionPending()"
+            >
+              <label
+                ><span i18n="@@eventType">Event type</span
+                ><select name="customEventType" [(ngModel)]="customEventType">
+                  <option value="restoration" i18n="@@eventRestoration">Restoration</option>
+                  <option value="repair" i18n="@@eventRepair">Repair</option>
+                  <option value="defect" i18n="@@eventDefect">Defect discovered</option>
+                  <option value="replaced_part" i18n="@@eventReplacedPart">Part replaced</option>
+                  <option value="provenance" i18n="@@eventProvenance">Provenance note</option>
+                  <option value="note" i18n="@@eventNote">Collector note</option>
+                  <option value="other" i18n="@@eventOther">Other</option>
+                </select></label
+              >
+              <fieldset class="date-fields">
+                <legend i18n="@@eventDate">Event date</legend>
+                <div class="fields">
+                  <label
+                    ><span i18n="@@precision">Precision</span
+                    ><select name="customEventPrecision" [(ngModel)]="customEventPrecision">
+                      <option value="exact_day" i18n="@@dateExactDay">Exact day</option>
+                      <option value="month" i18n="@@dateMonth">Month</option>
+                      <option value="year" i18n="@@dateYear">Year</option>
+                      <option value="range" i18n="@@dateRange">Range</option>
+                      <option value="approximate" i18n="@@dateApproximate">Approximate</option>
+                      <option value="unknown" i18n="@@dateUnknown">Unknown</option>
+                    </select></label
+                  >
+                  @if (customEventPrecision !== 'unknown') {
+                    <label
+                      ><span i18n="@@startBoundary">Start boundary</span
+                      ><input
+                        name="customEventStart"
+                        type="date"
+                        [(ngModel)]="customEventStart"
+                        required
+                    /></label>
+                  }
+                  @if (customEventPrecision === 'range') {
+                    <label
+                      ><span i18n="@@endBoundary">End boundary</span
+                      ><input name="customEventEnd" type="date" [(ngModel)]="customEventEnd"
+                    /></label>
+                  }
+                  @if (customEventPrecision === 'range' || customEventPrecision === 'approximate') {
+                    <label
+                      ><span i18n="@@displayText">Display text</span
+                      ><input name="customEventDisplay" [(ngModel)]="customEventDisplay"
+                    /></label>
+                  }
+                </div>
+              </fieldset>
+              <label
+                ><span i18n="@@eventTitleOptional">Title (optional)</span
+                ><input name="customEventTitle" [(ngModel)]="customEventTitle" /></label
+              ><label
+                ><span i18n="@@notes">Notes</span
+                ><textarea name="customEventNotes" [(ngModel)]="customEventNotes"></textarea></label
+              ><button class="primary" type="submit" [disabled]="historyActionPending()">
+                @if (customEventEditId) {
+                  <span i18n="@@saveEventChanges">Save event changes</span>
+                } @else {
+                  <span i18n="@@addHistoryEvent">Add history event</span>
+                }
+              </button>
+            </form>
+          }
+          @if (dialog() === 'void-disposition') {
+            @if (activeDisposition(); as disposition) {
+              <form
+                class="stack-form"
+                (ngSubmit)="voidActiveDisposition(disposition)"
+                [attr.aria-busy]="historyActionPending()"
+              >
+                <p i18n="@@voidDispositionHelp">
+                  Voiding restores ownership and the prior holding role. Enter a correction reason.
+                </p>
+                <label
+                  ><span i18n="@@voidReason">Reason for correction</span
+                  ><input
+                    name="dispositionVoidReason"
+                    [(ngModel)]="dispositionVoidReason"
+                    required /></label
+                ><button
+                  class="primary"
+                  type="submit"
+                  [disabled]="historyActionPending()"
+                  i18n="@@voidDisposition"
+                >
+                  Void disposition and restore ownership
+                </button>
+              </form>
+            }
+          }
+        </section>
+      </div>
+    }
+  } @else if (error()) {
+    <div class="load-failure" role="alert">
+      <strong>{{ error() }}</strong
+      ><a
+        [routerLink]="workspace.path('/collections')"
+        [queryParams]="collectionReturnQuery()"
+        i18n="@@returnToCollections"
+        >Return to collections</a
+      >
+    </div>
+  } @else {
+    <p class="loading-state" role="status" i18n="@@loadingItem">Loading item…</p>
+  }
+</section>
+
+@if (unsavedDialogOpen()) {
+  <div class="dialog-backdrop unsaved-backdrop">
+    <section
+      appDialogFocus
+      class="dialog unsaved-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="unsaved-dialog-title"
+      aria-describedby="unsaved-dialog-description"
+    >
+      <div>
+        <h2 id="unsaved-dialog-title">
+          @if (unsavedNavigation()) {
+            <span i18n="@@unsavedChanges">Unsaved changes</span>
+          } @else {
+            <span i18n="@@unsavedLeaveTitle">Leave without saving?</span>
+          }
+        </h2>
+        <p id="unsaved-dialog-description" i18n="@@unsavedLeaveDescription">
+          Changes in this item that have not been saved will be lost.
+        </p>
+        @if (unsavedSaveError()) {
+          <p class="operation-error" role="alert">{{ unsavedSaveError() }}</p>
+        }
+      </div>
+      <div class="form-actions">
+        <button
+          class="primary"
+          data-unsaved-stay
+          type="button"
+          (click)="stayOnItem()"
+          [disabled]="unsavedSaving()"
+          i18n="@@stayAndContinueEditing"
+        >
+          Stay and continue editing
+        </button>
+        @if (unsavedNavigation()) {
+          <button
+            type="button"
+            [disabled]="unsavedSaveBlocked()"
+            (click)="saveUnsavedChangesAndLeave()"
+          >
+            @if (unsavedSaving()) {
+              <span i18n="@@savingChanges">Saving changes…</span>
+            } @else {
+              <span i18n="@@saveAndLeave">Save and leave</span>
+            }
+          </button>
+        }
+        <button
+          type="button"
+          [disabled]="unsavedSaving()"
+          (click)="discardUnsavedChanges()"
+          i18n="@@leaveWithoutSaving"
+        >
+          Leave without saving
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (photoViewerMediaId()) {
+  <app-photo-viewer
+    [images]="photoViewerImages()"
+    [initialId]="photoViewerMediaId()"
+    (imageRefreshRequested)="refreshViewerImage($event)"
+    (closed)="closePhotoViewer()"
+  />
+}

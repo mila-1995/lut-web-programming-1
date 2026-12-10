@@ -1,0 +1,10 @@
+@mixin align-card-rows {
+  > li:has(> app-catalogue-card) {
+    display: flex;
+    min-width: 0;
+  }
+
+  > li > app-catalogue-card {
+    width: 100%;
+  }
+}

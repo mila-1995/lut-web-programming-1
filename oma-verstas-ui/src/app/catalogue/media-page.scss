@@ -1,0 +1,300 @@
+@use '../data-workspace' as data;
+@use './catalogue-media-tiles' as tiles;
+
+:host {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.catalogue-media-page {
+  @include data.page-shell(86rem);
+}
+
+.page-header p,
+.panel > p {
+  max-width: 52rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted-text, #5f665f);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.panel {
+  padding: 1.25rem;
+  border: 1px solid var(--line, #d8ddd7);
+  border-radius: 0.8rem;
+  background: var(--surface, #fff);
+}
+
+.warning,
+.message {
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.warning {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  background: var(--smc-warning-surface);
+}
+
+.message.error {
+  background: var(--smc-danger-surface);
+}
+
+.message.success {
+  background: var(--smc-success-surface);
+}
+
+form,
+label {
+  display: grid;
+  gap: 0.45rem;
+}
+
+form {
+  gap: 1rem;
+  max-width: 44rem;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.confirm {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+}
+
+.confirm input {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin-top: 0.15rem;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+}
+
+.preview {
+  max-width: min(100%, 28rem);
+  max-height: 22rem;
+  border-radius: 0.6rem;
+  object-fit: contain;
+}
+
+.submission-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.45rem;
+}
+
+.submission-heading h3 {
+  overflow-wrap: anywhere;
+}
+
+.submissions-panel {
+  display: grid;
+  gap: var(--ov-space-3);
+  min-width: 0;
+}
+
+.submissions-panel :is(h2, p),
+.submission-list {
+  margin: 0;
+}
+
+.submission-list {
+  @include tiles.grid;
+  padding: 0;
+  list-style: none;
+}
+
+.submission-list li {
+  @include tiles.card;
+  border: 1px solid var(--smc-border);
+  border-radius: var(--ov-radius-md);
+}
+
+.submission-list img,
+.no-image {
+  @include tiles.preview;
+}
+
+.no-image {
+  display: grid;
+  place-items: center;
+  color: var(--smc-muted);
+  font-size: var(--ov-text-sm);
+}
+
+.submission-list h3,
+.submission-list p {
+  margin: 0;
+}
+
+.submission-maker {
+  color: var(--smc-muted);
+  font-size: var(--ov-text-sm);
+}
+
+.submission-status,
+.submission-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ov-space-2);
+  align-items: center;
+}
+
+.submission-action {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.submission-action button,
+.submission-action a {
+  width: 100%;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
+
+.submission-action a {
+  display: inline-grid;
+  min-height: var(--ov-control-height);
+  place-content: center;
+  padding: var(--ov-space-2);
+  border: 1px solid var(--smc-border-strong);
+  border-radius: var(--ov-radius-sm);
+  text-decoration: none;
+}
+
+.submission-action a:hover {
+  background: var(--smc-surface-subtle);
+}
+
+.submission-pagination {
+  justify-content: center;
+}
+
+.status[data-status='approved'] {
+  color: var(--smc-success);
+}
+
+.status[data-status='rejected'],
+.status[data-status='failed'] {
+  color: var(--smc-danger);
+}
+
+@media (max-width: 44rem) {
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Phase 4: shared submission and provenance workspace. */
+.page-header {
+  @include data.page-header;
+}
+
+.title-with-info {
+  @include data.title-with-info;
+}
+
+.eyebrow {
+  @include data.eyebrow;
+}
+
+.panel {
+  @include data.surface;
+}
+
+.catalogue-media-page > .panel:first-of-type {
+  box-shadow: var(--smc-shadow);
+}
+
+input,
+select,
+textarea {
+  @include data.control;
+}
+
+.warning {
+  @include data.feedback(warning);
+}
+
+.message.error {
+  @include data.feedback(error);
+}
+
+.message.success {
+  @include data.feedback(success);
+}
+
+.preview {
+  background: var(--smc-surface-subtle);
+  border: 1px solid var(--smc-border);
+  border-radius: var(--ov-radius-lg);
+  padding: 0.5rem;
+}
+
+.submission-list li {
+  background: color-mix(in srgb, var(--smc-surface-subtle) 45%, var(--smc-surface));
+  border-radius: var(--ov-radius-md);
+}
+
+.status {
+  @include data.status-chip;
+}
+
+.status[data-status='approved'],
+.status[data-status='selected'] {
+  @include data.status-chip(success);
+}
+
+.status[data-status='rejected'],
+.status[data-status='failed'] {
+  @include data.status-chip(error);
+}
+
+@media (max-width: 36rem) {
+  .page-header {
+    gap: 0.25rem;
+  }
+
+  .page-header .eyebrow {
+    display: none;
+  }
+
+  .page-header h1 {
+    font-size: clamp(1.65rem, 9vw, 2.2rem);
+  }
+}

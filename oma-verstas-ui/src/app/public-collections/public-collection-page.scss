@@ -1,0 +1,134 @@
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.public-page {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+.preview-return {
+  display: inline-block;
+  margin-bottom: var(--ov-space-3);
+}
+.public-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  align-items: end;
+  margin-bottom: 2rem;
+}
+h1 {
+  margin: 0.1rem 0;
+  font-family: var(--smc-font-display);
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  overflow-wrap: anywhere;
+}
+.owner,
+.description {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.count {
+  display: grid;
+  min-width: 8rem;
+  padding: 1rem;
+  border-left: 1px solid var(--smc-border);
+  color: var(--smc-muted);
+}
+.count strong {
+  color: var(--smc-text);
+  font-family: var(--smc-font-display);
+  font-size: 2rem;
+}
+.save-action {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--smc-border);
+  border-radius: 999px;
+  background: var(--smc-surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+.save-action[aria-pressed='true'] {
+  border-color: var(--smc-accent);
+  background: var(--smc-accent-soft);
+}
+.save-message {
+  color: var(--smc-danger);
+}
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.item-card {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+.item-card:focus-visible {
+  outline: 3px solid var(--smc-focus);
+  outline-offset: 3px;
+}
+.image-frame {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--smc-surface-subtle);
+}
+.card-copy {
+  padding: 1rem;
+}
+.card-copy h2 {
+  margin: 0.35rem 0;
+  font-size: 1.08rem;
+  overflow-wrap: anywhere;
+}
+.card-copy p {
+  margin: 0.25rem 0;
+  color: var(--smc-muted);
+}
+.state-card {
+  width: min(100%, 44rem);
+  margin: 3rem auto;
+  padding: 2rem;
+  text-align: center;
+}
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.pagination a {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+}
+.pagination .disabled {
+  pointer-events: none;
+  opacity: 0.45;
+}
+@media (max-width: 38rem) {
+  .public-header {
+    display: grid;
+  }
+  .count {
+    border-left: 0;
+    border-top: 1px solid var(--smc-border);
+  }
+  .save-action {
+    width: 100%;
+  }
+}

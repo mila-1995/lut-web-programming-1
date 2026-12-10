@@ -1,0 +1,503 @@
+:root {
+  /* OMA VERSTAS brand palette */
+  --ov-forest-950: #192431;
+  --ov-forest-900: #243447;
+  --ov-forest-800: #344b66;
+  --ov-forest-700: #45617f;
+  --ov-rust-700: #a8393c;
+  --ov-rust-600: #a8393c;
+  --ov-rust-100: #f8e9e3;
+  --ov-ivory-100: #f5efe8;
+  --ov-ivory-50: #fefefb;
+  --ov-white: #fffefa;
+  --ov-graphite-900: #192431;
+  --ov-graphite-700: #344b66;
+  --ov-graphite-500: #536171;
+
+  /* Typography */
+  --ov-font-ui: 'IBM Plex Sans Variable', 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --ov-font-editorial: 'Russo One', ui-sans-serif, sans-serif;
+  --ov-text-xs: 0.75rem;
+  --ov-text-sm: 0.875rem;
+  --ov-text-md: 1rem;
+  --ov-text-lg: 1.125rem;
+  --ov-text-xl: clamp(1.25rem, 1.2rem + 0.3vw, 1.5rem);
+  --ov-text-title: clamp(2rem, 1.65rem + 1.7vw, 3.25rem);
+  --ov-weight-regular: 450;
+  --ov-weight-medium: 600;
+  --ov-weight-semibold: 700;
+  --ov-weight-bold: 780;
+  --ov-leading-tight: 1.12;
+  --ov-leading-body: 1.55;
+
+  /* Rhythm and shape */
+  --ov-space-1: 0.25rem;
+  --ov-space-2: 0.5rem;
+  --ov-space-3: 0.75rem;
+  --ov-space-4: 1rem;
+  --ov-space-5: 1.5rem;
+  --ov-space-6: 2rem;
+  --ov-space-7: 3rem;
+  --ov-space-8: 4rem;
+  --ov-radius-sm: 0.5rem;
+  --ov-radius-md: 0.75rem;
+  --ov-radius-lg: 1rem;
+  --ov-radius-xl: 1.35rem;
+  --ov-control-height: 2.75rem;
+  --ov-content-width: 80rem;
+  --ov-reading-width: 52rem;
+  --ov-task-width: 72rem;
+  --ov-workspace-width: 90rem;
+
+  /* Semantic light-theme contract. Raw brand colours above remain stable. */
+  --surface-canvas: var(--ov-ivory-100);
+  --surface-primary: var(--ov-ivory-50);
+  --surface-subtle: #f1f2ed;
+  --surface-raised: var(--ov-white);
+  --surface-overlay: rgb(16 26 23 / 72%);
+  --text-primary: var(--ov-graphite-900);
+  --text-secondary: var(--ov-graphite-700);
+  --text-muted: var(--ov-graphite-500);
+  --text-inverse: var(--ov-white);
+  --border-subtle: #dce1dc;
+  --border-strong: #87938d;
+  --control-background: var(--ov-white);
+  --control-hover: var(--ov-ivory-100);
+  --control-active: var(--ov-rust-100);
+  --control-primary-background: var(--brand-primary);
+  --control-primary-hover: var(--brand-primary-hover);
+  --control-primary-text: var(--text-inverse);
+  --brand-primary: var(--ov-forest-900);
+  --brand-primary-hover: var(--ov-forest-800);
+  --brand-link: var(--ov-forest-800);
+  --brand-accent: var(--ov-rust-600);
+  --brand-accent-strong: var(--ov-rust-700);
+  --brand-accent-surface: var(--ov-rust-100);
+  --support-accent: var(--ov-rust-700);
+  --support-accent-surface: var(--ov-rust-100);
+  --support-accent-on-shell: #efa08d;
+  --focus: #c35f49;
+  --focus-edge: rgb(23 63 53 / 32%);
+  --shadow-subtle: 0 0.5rem 1.6rem rgb(20 45 38 / 6%);
+  --shadow-raised: 0 1.2rem 3rem rgb(20 45 38 / 12%);
+  --success: #2f6b50;
+  --success-surface: #e9f4ed;
+  --success-border: #b8d6c3;
+  --warning: #8b5d18;
+  --warning-surface: #fbf1dc;
+  --warning-border: #dfc799;
+  --error: #9c3d38;
+  --error-surface: #f9e9e6;
+  --error-border: #dfb3ae;
+  --info: #356777;
+  --info-surface: #e7f1f4;
+  --info-border: #b9d5dd;
+  --media-label-background: rgb(255 255 255 / 92%);
+  --media-label-text: #2a2119;
+
+  /* Earlier semantic names remain supported while features migrate. */
+  --ov-border: var(--border-subtle);
+  --ov-border-strong: var(--border-strong);
+  --ov-shadow-subtle: var(--shadow-subtle);
+  --ov-shadow-raised: var(--shadow-raised);
+  --ov-focus: var(--focus);
+  --ov-focus-edge: var(--focus-edge);
+  --ov-success: var(--success);
+  --ov-success-surface: var(--success-surface);
+  --ov-warning: var(--warning);
+  --ov-warning-surface: var(--warning-surface);
+  --ov-error: var(--error);
+  --ov-error-surface: var(--error-surface);
+  --ov-info: var(--info);
+  --ov-info-surface: var(--info-surface);
+
+  /* Compatibility aliases used by existing feature styles. */
+  --smc-green-950: var(--ov-forest-950);
+  --smc-green-900: var(--ov-forest-900);
+  --smc-green-800: var(--ov-forest-800);
+  --smc-green-700: var(--ov-forest-700);
+  --smc-walnut: var(--brand-accent-strong);
+  --smc-brass: var(--brand-accent);
+  --smc-brass-hover: var(--brand-accent-strong);
+  --smc-brass-soft: var(--brand-accent-surface);
+  --smc-accent: var(--brand-accent);
+  --smc-accent-strong: var(--brand-accent-strong);
+  --smc-accent-soft: var(--brand-accent-surface);
+  --smc-support-accent: var(--support-accent);
+  --smc-support-accent-soft: var(--support-accent-surface);
+  --smc-support-accent-on-shell: var(--support-accent-on-shell);
+  --smc-ivory: var(--ov-ivory-100);
+  --smc-paper: var(--surface-primary);
+  --smc-paper-raised: var(--surface-raised);
+  --smc-graphite: var(--text-primary);
+  --smc-ink: var(--text-primary);
+  --smc-shell: var(--ov-forest-950);
+  --smc-primary: var(--brand-primary);
+  --smc-primary-hover: var(--brand-primary-hover);
+  --smc-navy-950: var(--ov-forest-950);
+  --smc-navy-800: var(--ov-forest-800);
+  --smc-blue-700: var(--ov-forest-700);
+  --smc-blue-100: var(--brand-accent-surface);
+  --smc-canvas: var(--surface-canvas);
+  --smc-surface: var(--surface-primary);
+  --smc-surface-subtle: var(--surface-subtle);
+  --smc-surface-raised: var(--surface-raised);
+  --smc-surface-overlay: var(--surface-overlay);
+  --smc-control-background: var(--control-background);
+  --smc-control-hover: var(--control-hover);
+  --smc-control-active: var(--control-active);
+  --smc-control-primary-background: var(--control-primary-background);
+  --smc-control-primary-hover: var(--control-primary-hover);
+  --smc-control-primary-text: var(--control-primary-text);
+  --smc-text: var(--text-primary);
+  --smc-text-secondary: var(--text-secondary);
+  --smc-text-inverse: var(--text-inverse);
+  --smc-muted: var(--text-muted);
+  --smc-border: var(--border-subtle);
+  --smc-border-strong: var(--border-strong);
+  --smc-danger: var(--error);
+  --smc-danger-surface: var(--error-surface);
+  --smc-danger-border: var(--error-border);
+  --smc-success: var(--success);
+  --smc-success-surface: var(--success-surface);
+  --smc-success-border: var(--success-border);
+  --smc-warning: var(--warning);
+  --smc-warning-surface: var(--warning-surface);
+  --smc-warning-border: var(--warning-border);
+  --smc-info: var(--info);
+  --smc-info-surface: var(--info-surface);
+  --smc-info-border: var(--info-border);
+  --smc-private-surface: var(--warning-surface);
+  --smc-private-border: var(--warning-border);
+  --smc-focus: var(--focus);
+  --smc-focus-edge: var(--focus-edge);
+  --smc-radius-sm: var(--ov-radius-sm);
+  --smc-radius-md: var(--ov-radius-md);
+  --smc-radius-lg: var(--ov-radius-lg);
+  --smc-shadow: var(--ov-shadow-subtle);
+  --smc-shadow-raised: var(--ov-shadow-raised);
+  --smc-control-height: var(--ov-control-height);
+  --smc-content-width: var(--ov-content-width);
+  --smc-reading-width: var(--ov-reading-width);
+  --smc-task-width: var(--ov-task-width);
+  --smc-workspace-width: var(--ov-workspace-width);
+  --smc-font-ui: var(--ov-font-ui);
+  --smc-font-display: var(--ov-font-editorial);
+  --smc-space-1: var(--ov-space-1);
+  --smc-space-2: var(--ov-space-2);
+  --smc-space-3: var(--ov-space-3);
+  --smc-space-4: var(--ov-space-4);
+  --smc-space-5: var(--ov-space-5);
+  --smc-space-6: var(--ov-space-6);
+
+  /* Compatibility for older bounded workspaces. */
+  --surface: var(--surface-primary);
+  --line: var(--border-subtle);
+  --muted-text: var(--text-muted);
+  --danger-color: var(--error);
+  --danger-soft-color: var(--error-surface);
+  --smc-warning-soft: var(--warning-surface);
+}
+
+html[data-theme='dark'] {
+  --surface-canvas: #0c211d;
+  --surface-primary: #122923;
+  --surface-subtle: #182f29;
+  --surface-raised: #1e3730;
+  --surface-overlay: rgb(3 12 10 / 78%);
+  --text-primary: #f3efe5;
+  --text-secondary: #d2d7d0;
+  --text-muted: #a7b3ad;
+  --text-inverse: #10241f;
+  --border-subtle: #304941;
+  --border-strong: #6d837b;
+  --control-background: #18332c;
+  --control-hover: #214139;
+  --control-active: #2a4d43;
+  --brand-primary: #5b9886;
+  --brand-primary-hover: #6aa28f;
+  --brand-link: #9bcab8;
+  --brand-accent: #e1846f;
+  --brand-accent-strong: #efa08d;
+  --brand-accent-surface: #3a2824;
+  --support-accent: #efa08d;
+  --support-accent-surface: #3a2824;
+  --support-accent-on-shell: #efa08d;
+  --focus: #f09a82;
+  --focus-edge: rgb(240 154 130 / 30%);
+  --shadow-subtle: 0 0.65rem 1.7rem rgb(0 0 0 / 18%);
+  --shadow-raised: 0 1.25rem 3rem rgb(0 0 0 / 34%);
+  --success: #9bd5b0;
+  --success-surface: #16392b;
+  --success-border: #3b6e52;
+  --warning: #f0ca7f;
+  --warning-surface: #3a2d18;
+  --warning-border: #715d31;
+  --error: #ffd0cb;
+  --error-surface: #321817;
+  --error-border: #8f5c57;
+  --info: #a3d0dd;
+  --info-surface: #18343c;
+  --info-border: #3c6370;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: var(--ov-text-title);
+  font-weight: var(--ov-weight-bold);
+  letter-spacing: -0.035em;
+  line-height: var(--ov-leading-tight);
+}
+
+h2 {
+  font-size: var(--ov-text-xl);
+  font-weight: var(--ov-weight-semibold);
+  letter-spacing: -0.018em;
+  line-height: 1.2;
+}
+
+h3 {
+  font-size: var(--ov-text-lg);
+  font-weight: var(--ov-weight-semibold);
+  line-height: 1.3;
+}
+
+small,
+.hint,
+.muted,
+.operation-status {
+  color: var(--smc-muted);
+  font-size: var(--ov-text-sm);
+  line-height: 1.45;
+}
+
+label {
+  color: var(--smc-text-secondary);
+  font-size: var(--ov-text-sm);
+  font-weight: var(--ov-weight-medium);
+}
+
+button,
+input,
+select,
+textarea {
+  border-radius: var(--ov-radius-sm);
+  font: inherit;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='color']),
+select,
+textarea {
+  background: var(--smc-control-background);
+  border: 1px solid var(--smc-border-strong);
+  color: var(--smc-text);
+  min-height: var(--ov-control-height);
+  padding: 0.65rem 0.75rem;
+}
+
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23697973' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.75'/%3E%3C/svg%3E");
+  background-position: right 0.9rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  padding-inline-end: 2.75rem;
+}
+
+select:disabled {
+  opacity: 0.72;
+}
+
+textarea {
+  line-height: var(--ov-leading-body);
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--smc-muted);
+  opacity: 0.88;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--smc-text);
+  box-shadow: 0 0 0 1000px var(--smc-control-background) inset;
+  caret-color: var(--smc-text);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--smc-primary);
+  min-height: 1.1rem;
+  min-width: 1.1rem;
+}
+
+button,
+.catalogue-editor-actions a {
+  background: var(--smc-control-background);
+  border: 1px solid var(--smc-border-strong);
+  color: var(--smc-text);
+  cursor: pointer;
+  font-weight: var(--ov-weight-semibold);
+  min-height: var(--ov-control-height);
+  padding: 0.6rem 0.9rem;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+button:hover:not(:disabled),
+.catalogue-editor-actions a:hover {
+  background: var(--smc-control-hover);
+  border-color: var(--smc-brass);
+}
+
+.catalogue-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ov-space-2);
+
+  :is(button, a) {
+    align-items: center;
+    border-radius: var(--ov-radius-sm);
+    display: inline-flex;
+    font: inherit;
+    font-weight: var(--ov-weight-semibold);
+    justify-content: center;
+    max-width: 100%;
+    text-align: center;
+    text-decoration: none;
+  }
+}
+
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+
+button.primary,
+a.primary {
+  background: var(--smc-control-primary-background);
+  border-color: var(--smc-control-primary-background);
+  color: var(--smc-control-primary-text);
+}
+
+button.primary:hover:not(:disabled),
+a.primary:hover {
+  background: var(--smc-control-primary-hover);
+  border-color: var(--smc-control-primary-hover);
+  color: var(--smc-control-primary-text);
+}
+
+button.primary:disabled {
+  background: var(--smc-surface-subtle);
+  border-color: var(--smc-border-strong);
+  color: var(--smc-muted);
+  opacity: 1;
+}
+
+button.secondary,
+button.secondary-action {
+  background: var(--smc-control-background);
+  border-color: var(--smc-brass);
+  color: var(--smc-text);
+}
+
+button.tertiary,
+button.text-action {
+  background: transparent;
+  border-color: transparent;
+  color: var(--brand-link);
+}
+
+button.danger {
+  background: var(--smc-danger-surface);
+  border-color: var(--smc-danger-border);
+  color: var(--smc-danger);
+}
+
+.icon-button {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  min-width: var(--ov-control-height);
+  padding: 0.5rem;
+}
+
+.badge,
+.status-badge,
+.tag-chip {
+  align-items: center;
+  background: var(--smc-brass-soft);
+  border: 1px solid var(--smc-warning-border);
+  border-radius: 999px;
+  color: var(--smc-walnut);
+  display: inline-flex;
+  font-size: var(--ov-text-xs);
+  font-weight: var(--ov-weight-semibold);
+  line-height: 1.2;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.ui-status-current {
+  align-items: center;
+  background: var(--smc-success-surface);
+  border-color: var(--smc-success-border) !important;
+  color: var(--smc-success) !important;
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.alert,
+.workspace-message,
+.flash,
+.inline-error {
+  background: var(--smc-info-surface);
+  border: 1px solid var(--smc-info-border);
+  border-radius: var(--ov-radius-md);
+  color: var(--smc-info);
+  line-height: var(--ov-leading-body);
+  padding: 0.8rem 1rem;
+}
+
+.alert.error,
+.workspace-message.error,
+.flash.error,
+.inline-error,
+.dialog-error {
+  background: var(--smc-danger-surface);
+  border-color: var(--smc-danger-border);
+  color: var(--smc-danger);
+}
+
+.alert.success,
+.workspace-message.success,
+.flash.success {
+  background: var(--smc-success-surface);
+  border-color: var(--smc-success-border);
+  color: var(--smc-success);
+}
+
+details > summary {
+  border-radius: var(--ov-radius-sm);
+  cursor: pointer;
+  font-weight: var(--ov-weight-semibold);
+}

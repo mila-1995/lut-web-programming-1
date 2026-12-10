@@ -1,0 +1,445 @@
+<section class="daily-home">
+  <header class="home-header ui-page-header">
+    <div class="home-intro">
+      <p class="eyebrow ui-eyebrow" i18n="@@dailyWorkspace">Daily workspace</p>
+      <h1 i18n="@@homeTitle">Home</h1>
+      <p i18n="@@homeIntro">
+        Find an item, continue documenting your collection, or record something you want.
+      </p>
+    </div>
+    <div class="quick-actions">
+      <a class="primary" routerLink="/collections" [queryParams]="{ quickAdd: 1 }" i18n="@@quickAdd"
+        >Quick Add</a
+      >
+      <a routerLink="/wishlist" i18n="@@wishlistAdd">Add wanted model</a>
+    </div>
+  </header>
+  @if (showIntroduction()) {
+    <aside class="introduction-card ui-surface" aria-labelledby="home-introduction-title">
+      <div>
+        <p class="ui-eyebrow" i18n="@@homeIntroductionEyebrow">Optional introduction</p>
+        <h2 id="home-introduction-title" i18n="@@homeIntroductionTitle">New to OMA VERSTAS?</h2>
+        <p i18n="@@homeIntroductionBody">
+          Take a short tour, or continue directly to your collection. You can reopen the
+          introduction from Account at any time.
+        </p>
+      </div>
+      <div class="introduction-actions">
+        <a class="primary" routerLink="/getting-started" i18n="@@openIntroduction"
+          >Open introduction</a
+        >
+        <button type="button" (click)="dismissIntroduction()" i18n="@@skipForNow">
+          Skip for now
+        </button>
+      </div>
+    </aside>
+  }
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  }
+  <section class="collection-summary ui-surface" aria-labelledby="default-collection-heading">
+    <div class="collection-overview">
+      <p class="collection-kicker" id="default-collection-heading" i18n="@@defaultCollection">
+        Default collection
+      </p>
+      @if (collectionsLoading()) {
+        <p class="operation-status" role="status" i18n="@@loadingDefaultCollection">
+          Loading default collection…
+        </p>
+      } @else if (collectionsError()) {
+        <div class="inline-error" role="alert">
+          <span>{{ collectionsError() }}</span>
+          <button type="button" (click)="loadCollections()" i18n="@@retryAction">Retry</button>
+        </div>
+      } @else if (defaultCollection(); as collection) {
+        <a class="collection-name" routerLink="/collections">{{ collection.name }}</a>
+        <div class="collection-stats">
+          <p>
+            <strong>{{ collection.item_count }}</strong>
+            <span i18n="@@defaultCuratedCount">Collection</span>
+          </p>
+          <p>
+            <strong>{{ collection.duplicate_count }}</strong>
+            <span i18n="@@duplicates">Duplicates</span>
+          </p>
+        </div>
+      }
+    </div>
+    <nav class="collection-shortcuts" aria-label="Daily views" i18n-aria-label="@@dailyViews">
+      <a
+        routerLink="/collections"
+        [queryParams]="{ section: 'collection' }"
+        i18n="@@currentCollectionNav"
+        >Current Collection</a
+      >
+      <a routerLink="/collections" [queryParams]="{ section: 'duplicate' }" i18n="@@duplicates"
+        >Duplicates</a
+      >
+      <a routerLink="/collections" [queryParams]="{ section: 'former' }" i18n="@@formerItems"
+        >Former Items</a
+      >
+      <a routerLink="/collections" [queryParams]="{ section: 'archive' }" i18n="@@archiveTab"
+        >Archive</a
+      >
+      <a routerLink="/collections" [queryParams]="{ section: 'deleted' }" i18n="@@recentlyDeleted"
+        >Recently Deleted</a
+      >
+    </nav>
+  </section>
+  <section
+    class="home-dashboard"
+    aria-label="Collector overview"
+    i18n-aria-label="@@homeCollectorOverview"
+  >
+    <article class="home-block ui-surface">
+      <header>
+        <h2 i18n="@@homeRecentAdded">Recently added</h2>
+        <a routerLink="/collections" i18n="@@viewAllAction">View all</a>
+      </header>
+      <div class="home-card-list" id="home-recent-list">
+        @for (
+          item of recentItems().slice(
+            0,
+            expandedLists().has('recent') ? undefined : dashboardLimit
+          );
+          track item.id
+        ) {
+          <a [routerLink]="['/items', item.id]">
+            @if (imageUrl(item, 'recent'); as image) {
+              <img
+                [src]="image"
+                [alt]="item.display_image?.alt_text || item.name"
+                (error)="recoverImage(item, 'recent')"
+              />
+            } @else {
+              <span
+                class="mini-placeholder"
+                role="img"
+                [attr.aria-label]="imageLabel(item, 'recent')"
+              ></span>
+            }
+            <span
+              ><strong>{{ item.name }}</strong
+              ><small>{{ item.collection_name }}</small>
+              @if (imageUnavailable(item, 'recent')) {
+                <small class="image-unavailable">{{ imageLabel(item, 'recent') }}</small>
+              }
+              @if (imageUrl(item, 'recent') && imageAttribution(item); as attribution) {
+                <small class="owner-image-attribution">{{ attribution }}</small>
+              }
+            </span>
+          </a>
+        } @empty {
+          @if (dashboardLoading()) {
+            <p role="status" i18n="@@homeLoadingOverview">Loading…</p>
+          } @else {
+            <p i18n="@@homeRecentEmpty">Your newly added models will appear here.</p>
+          }
+        }
+      </div>
+      @if (recentItems().length > dashboardLimit) {
+        <button
+          class="home-disclosure"
+          type="button"
+          [attr.aria-controls]="'home-recent-list'"
+          [attr.aria-expanded]="expandedLists().has('recent')"
+          (click)="toggleDashboardList('recent')"
+        >
+          @if (expandedLists().has('recent')) {
+            <span i18n="@@homeShowFewer">Show fewer</span>
+          } @else {
+            <span i18n="@@homeShowMore">Show more</span>
+          }
+        </button>
+      }
+    </article>
+    <article class="home-block ui-surface">
+      <header>
+        <h2 i18n="@@catalogueMySeries">My series</h2>
+        <a routerLink="/catalogue" i18n="@@catalogueBrowseAction">Browse Catalogue</a>
+      </header>
+      <div class="progress-list" id="home-series-list">
+        @for (
+          row of seriesProgress().slice(
+            0,
+            expandedLists().has('series') ? undefined : dashboardLimit
+          );
+          track row.revision_id
+        ) {
+          <a
+            [routerLink]="row.route.split('?')[0]"
+            [queryParams]="row.route.includes('?') ? { group: row.scope_key } : null"
+          >
+            <span
+              ><strong>{{ row.label }}</strong
+              ><small>{{ row.owned_positions }} / {{ row.total_positions }}</small></span
+            >
+            <progress [value]="row.owned_positions" [max]="row.total_positions || 1"></progress>
+          </a>
+        } @empty {
+          @if (dashboardLoading()) {
+            <p role="status" i18n="@@homeLoadingOverview">Loading…</p>
+          } @else {
+            <p i18n="@@homeSeriesEmpty">
+              Link Catalogue models to your collection to see series progress.
+            </p>
+          }
+        }
+      </div>
+      @if (seriesProgress().length > dashboardLimit) {
+        <button
+          class="home-disclosure"
+          type="button"
+          [attr.aria-controls]="'home-series-list'"
+          [attr.aria-expanded]="expandedLists().has('series')"
+          (click)="toggleDashboardList('series')"
+        >
+          @if (expandedLists().has('series')) {
+            <span i18n="@@homeShowFewer">Show fewer</span>
+          } @else {
+            <span i18n="@@homeShowMore">Show more</span>
+          }
+        </button>
+      }
+    </article>
+    <article class="home-block ui-surface">
+      <header>
+        <h2 i18n="@@homeCatalogueNew">New in Catalogue</h2>
+        <a routerLink="/catalogue" i18n="@@viewAllAction">View all</a>
+      </header>
+      <div class="catalogue-news-list" id="home-catalogue-list">
+        @for (
+          record of catalogueNews().slice(
+            0,
+            expandedLists().has('catalogue') ? undefined : dashboardLimit
+          );
+          track record.id
+        ) {
+          <a [routerLink]="['/catalogue/items', record.id]">
+            <strong>{{ record.name }}</strong>
+            <small>{{ record.series?.name || record.manufacturer.name }}</small>
+          </a>
+        } @empty {
+          @if (dashboardLoading()) {
+            <p role="status" i18n="@@homeLoadingOverview">Loading…</p>
+          } @else {
+            <p i18n="@@homeCatalogueNewEmpty">No recent Catalogue publications.</p>
+          }
+        }
+      </div>
+      @if (catalogueNews().length > dashboardLimit) {
+        <button
+          class="home-disclosure"
+          type="button"
+          [attr.aria-controls]="'home-catalogue-list'"
+          [attr.aria-expanded]="expandedLists().has('catalogue')"
+          (click)="toggleDashboardList('catalogue')"
+        >
+          @if (expandedLists().has('catalogue')) {
+            <span i18n="@@homeShowFewer">Show fewer</span>
+          } @else {
+            <span i18n="@@homeShowMore">Show more</span>
+          }
+        </button>
+      }
+    </article>
+    <article class="home-block ui-surface">
+      <header>
+        <h2 i18n="@@homeCommunity">From the community</h2>
+        <a routerLink="/feed" i18n="@@viewAllAction">View all</a>
+      </header>
+      <div class="community-list">
+        @for (activity of communityItems(); track activity.activity_id) {
+          @if (activity.subject.route) {
+            <a [routerLink]="activity.subject.route">
+              <strong>{{ activity.subject.title }}</strong>
+              <small>{{ activity.actor.display_name }}</small>
+            </a>
+          }
+        } @empty {
+          @if (dashboardLoading()) {
+            <p role="status" i18n="@@homeLoadingOverview">Loading…</p>
+          } @else {
+            <p i18n="@@homeCommunityEmpty">Allowed community activity will appear here.</p>
+          }
+        }
+      </div>
+    </article>
+  </section>
+  <section class="search-workspace" aria-labelledby="personal-search-heading">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow" i18n="@@recentItemsHelp">
+          With no search term, recently updated items appear first.
+        </p>
+        <h2 id="personal-search-heading" i18n="@@personalSearchTitle">
+          Search all your collections
+        </h2>
+      </div>
+    </div>
+    <form class="search ui-surface" (ngSubmit)="applySearch()">
+      <label class="sr-only" for="personal-search" i18n="@@personalSearchTitle"
+        >Search all your collections</label
+      >
+      <input
+        id="personal-search"
+        name="personalSearch"
+        [(ngModel)]="query"
+        placeholder="Name, maker, model, article or private notes"
+        i18n-placeholder="@@personalSearchPlaceholder"
+      />
+      <button class="search-submit primary" type="submit" i18n="@@searchAction">Search</button>
+      @if (query || appliedQuery) {
+        <button class="clear-search" type="button" (click)="clearSearch()" i18n="@@clearSearch">
+          Clear search
+        </button>
+      }
+      <details class="tag-filter">
+        <summary>
+          <span i18n="@@filterByTag">Filter by Tag</span>
+          @if (appliedTagIds.length) {
+            <span class="active-tag-count">{{ appliedTagIds.length }}</span>
+          }
+        </summary>
+        @if (tagsLoading()) {
+          <p class="operation-status" role="status" i18n="@@loadingTags">Loading Tags…</p>
+        } @else if (tagsError()) {
+          <div class="inline-error" role="alert">
+            <span>{{ tagsError() }}</span>
+            <button type="button" (click)="loadTags()" i18n="@@retryAction">Retry</button>
+          </div>
+        } @else if (tags().length === 0) {
+          <p class="hint" i18n="@@noTagsYet">No Tags yet.</p>
+        } @else {
+          <fieldset>
+            <legend class="sr-only" i18n="@@filterByTag">Filter by Tag</legend>
+            <div class="tag-choice-list">
+              @for (tag of tags(); track tag.id) {
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="tagFilterChecked(tag.id)"
+                    (change)="setTagFilter(tag.id, $any($event.target).checked)"
+                  />
+                  <span>{{ tag.name }}</span>
+                </label>
+              }
+            </div>
+            <p class="hint" i18n="@@tagFilterAndHelp">Items must have every selected Tag.</p>
+          </fieldset>
+        }
+      </details>
+      @if (selectedTagIds.length || appliedTagIds.length) {
+        <button
+          class="clear-tags"
+          type="button"
+          (click)="clearTagFilters()"
+          i18n="@@clearTagFilters"
+        >
+          Clear Tag filters
+        </button>
+      }
+    </form>
+    @if (searchLoading()) {
+      <p class="operation-status" role="status" aria-live="polite" i18n="@@searchingItems">
+        Searching items…
+      </p>
+    } @else if (searchError()) {
+      <div class="alert" role="alert">
+        <p>{{ searchError() }}</p>
+        <button type="button" (click)="loadSearch()" i18n="@@retryAction">Retry</button>
+      </div>
+    } @else {
+      <p class="result-count" role="status" aria-live="polite">{{ resultCountLabel() }}</p>
+    }
+    @if (!searchLoading() && !searchError() && results().length === 0) {
+      <div class="empty ui-empty-state">
+        @if (!hasMeaningfulCollection() && !appliedQuery && !appliedTagIds.length) {
+          <h2 i18n="@@homeFirstItemTitle">Your collection is ready for its first item</h2>
+          <p i18n="@@homeFirstItemBody">
+            Add one model now, or bring in an existing Excel or CSV list through the private import.
+          </p>
+          <div class="empty-actions">
+            <a
+              class="primary"
+              routerLink="/collections"
+              [queryParams]="{ quickAdd: 1, gettingStarted: 1 }"
+              i18n="@@addFirstItem"
+              >Add an item</a
+            >
+            <a
+              routerLink="/transfers"
+              [queryParams]="{ gettingStarted: 1 }"
+              i18n="@@importExistingCollection"
+              >Import existing collection</a
+            >
+          </div>
+        } @else {
+          <p i18n="@@personalSearchEmpty">No matching items in your collections.</p>
+        }
+        @if (appliedQuery) {
+          <button type="button" (click)="clearSearch()" i18n="@@clearSearch">Clear search</button>
+        }
+        @if (appliedTagIds.length) {
+          <button type="button" (click)="clearTagFilters()" i18n="@@clearTagFilters">
+            Clear Tag filters
+          </button>
+        }
+      </div>
+    }
+    <div class="result-grid">
+      @for (item of results(); track item.id) {
+        <a class="result" [routerLink]="['/items', item.id]">
+          @if (imageUrl(item, 'results'); as image) {
+            <img
+              [src]="image"
+              [alt]="item.display_image?.alt_text || item.name"
+              (error)="recoverImage(item, 'results')"
+            />
+          } @else {
+            <div class="placeholder" role="img" [attr.aria-label]="imageLabel(item, 'results')">
+              <span aria-hidden="true"></span>
+            </div>
+          }
+          <div>
+            <h3>{{ item.name }}</h3>
+            <p>{{ item.collection_name }} · {{ context(item) }}</p>
+            @if (imageUnavailable(item, 'results')) {
+              <small class="image-unavailable">{{ imageLabel(item, 'results') }}</small>
+            }
+            @if (imageUrl(item, 'results') && imageAttribution(item); as attribution) {
+              <small class="owner-image-attribution">{{ attribution }}</small>
+            }
+            @if (item.model_manufacturer || item.scale) {
+              <small
+                >{{ item.model_manufacturer }}{{ item.model_manufacturer && item.scale ? ' · ' : ''
+                }}{{ item.scale }}</small
+              >
+            }
+          </div>
+        </a>
+      }
+    </div>
+    @if (!searchLoading() && !searchError() && total() > pageSize) {
+      <nav class="pagination" aria-label="Search result pages" i18n-aria-label="@@searchPagination">
+        <button
+          type="button"
+          (click)="previousSearchPage()"
+          [disabled]="page() === 1"
+          i18n="@@previous"
+        >
+          Previous
+        </button>
+        <span>{{ page() }}</span>
+        <button
+          type="button"
+          (click)="nextSearchPage()"
+          [disabled]="page() * pageSize >= total()"
+          i18n="@@next"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  </section>
+</section>

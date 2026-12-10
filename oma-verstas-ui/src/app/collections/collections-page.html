@@ -1,0 +1,1767 @@
+<section
+  class="workspace"
+  [class.first-item-workspace]="showFirstItemChoices()"
+  [class.demo-collection-workspace]="workspace.demo"
+>
+  <aside
+    class="storage-mode-note ui-surface"
+    aria-labelledby="server-storage-heading"
+    [hidden]="workspace.demo || showFirstItemChoices()"
+  >
+    <div>
+      <strong id="server-storage-heading" i18n="@@serverStorageMode"
+        >Stored in your OMA VERSTAS account</strong
+      >
+      <app-info-disclosure
+        label="Stored in your OMA VERSTAS account"
+        i18n-label="@@serverStorageMode"
+      >
+        <p i18n="@@serverStorageModeHelp">
+          This workspace uses the server and your signed-in account. It is separate from collections
+          stored only in this browser.
+        </p>
+      </app-info-disclosure>
+    </div>
+    <a routerLink="/collections/local" i18n="@@useLocalCollection">Use on-device storage</a>
+  </aside>
+  <header class="workspace-header ui-page-header">
+    <div class="workspace-heading">
+      @if (!workspace.demo) {
+        <p class="eyebrow ui-eyebrow" i18n="@@collectionsEyebrow">Private collection workspace</p>
+      }
+      <h1 data-collection-heading tabindex="-1">{{ workspaceTitle() }}</h1>
+      @if (selected()?.description) {
+        <p>{{ selected()?.description }}</p>
+      }
+      @if (selected(); as collection) {
+        @if (collection.is_default || collection.archived_at) {
+          <div class="collection-header-meta">
+            @if (collection.is_default) {
+              <span i18n="@@defaultCollection">Default collection</span>
+            }
+            @if (collection.archived_at) {
+              <span i18n="@@archivedCollectionLabel">Archived</span>
+            }
+          </div>
+        }
+      } @else {
+        <div class="collection-header-meta">
+          <span
+            ><strong>{{ appliedScopeCollections().length }}</strong>
+            <span i18n="@@collectionsTitle">Collections</span></span
+          >
+        </div>
+      }
+    </div>
+    @if (workspace.demo || !showFirstItemChoices()) {
+      <div class="collection-add">
+        @if (workspace.demo) {
+          <ng-container *ngTemplateOutlet="collectionPicker" />
+        }
+        @if (!showFirstItemChoices()) {
+          <button
+            class="primary"
+            type="button"
+            [disabled]="!canAddItems()"
+            (click)="openQuickAdd()"
+            i18n="@@quickAdd"
+          >
+            Quick Add
+          </button>
+          @if (canAddItems()) {
+            <details class="collection-add-menu">
+              <summary i18n="@@collectionMoreAddOptions">Other ways to add</summary>
+              <ng-container *ngTemplateOutlet="otherAddOptions" />
+            </details>
+          }
+        }
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  }
+  @if (defaultInvariantViolation()) {
+    <p class="alert" role="alert" i18n="@@defaultCollectionInvariantError">
+      No valid default collection is configured. Collection targets are unavailable until this is
+      corrected.
+    </p>
+  }
+  @if (status()) {
+    <p class="operation-status" role="status" aria-live="polite">{{ status() }}</p>
+  }
+  @if (collectionMutation()) {
+    <p class="operation-status" role="status" aria-live="polite">
+      {{ collectionMutationLabel() }}
+    </p>
+  }
+  @if (collectionsLoading() && collections().length === 0) {
+    <p class="operation-status" role="status" i18n="@@loadingCollections">Loading collections…</p>
+  }
+
+  <ng-template #collectionPicker>
+    <div id="collection" class="collection-selector scope-summary">
+      <span class="sr-only">
+        @for (collection of collections(); track collection.id) {
+          {{ collection.name }}
+          {{ collection.is_default ? ' — ' + defaultCollectionLabel() : '' }}
+          {{ collection.archived_at ? ' — ' + archivedCollectionLabel() : '' }}
+        }
+      </span>
+      <button
+        type="button"
+        [disabled]="collectionsLoading() || !!collectionMutation()"
+        [attr.aria-expanded]="scopeChooserOpen()"
+        aria-controls="collection-scope-chooser"
+        (click)="openScopeChooser()"
+        i18n="@@chooseCollections"
+      >
+        Choose Collections
+      </button>
+    </div>
+  </ng-template>
+
+  @if (!workspace.demo) {
+    <div class="collection-bar ui-surface">
+      <ng-container *ngTemplateOutlet="collectionPicker" />
+      <details class="collection-management">
+        <summary i18n="@@collectionManageOptions">Manage collections</summary>
+        <div class="collection-actions">
+          <button
+            type="button"
+            [attr.aria-expanded]="showCollectionForm()"
+            aria-controls="new-collection-form"
+            [disabled]="!!collectionMutation()"
+            (click)="toggleCollectionForm()"
+            i18n="@@newCollection"
+          >
+            New collection
+          </button>
+          @if (selected() && !selected()?.is_default && !selected()?.archived_at) {
+            <button
+              type="button"
+              [disabled]="!!collectionMutation()"
+              (click)="setDefault()"
+              i18n="@@setDefault"
+            >
+              Set as default
+            </button>
+          }
+          <button
+            type="button"
+            [attr.aria-expanded]="showSettings()"
+            aria-controls="collection-settings-panel"
+            [disabled]="!selected() || !!collectionMutation()"
+            (click)="toggleSettings()"
+            i18n="@@collectionSettings"
+          >
+            Settings
+          </button>
+        </div>
+      </details>
+    </div>
+  }
+
+  @if (scopeChooserOpen()) {
+    <section
+      id="collection-scope-chooser"
+      class="scope-chooser ui-surface"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="collection-scope-heading"
+    >
+      <div class="scope-chooser-heading">
+        <div>
+          <p class="eyebrow ui-eyebrow" i18n="@@collectionScope">Browse</p>
+          <h2 id="collection-scope-heading" i18n="@@chooseCollections">Choose Collections</h2>
+        </div>
+        <button type="button" (click)="cancelScopeChooser()" i18n="@@closeAction">Close</button>
+      </div>
+      <label class="scope-mode-choice">
+        <input
+          type="radio"
+          name="scopeMode"
+          value="all"
+          [checked]="scopeDraftMode === 'all'"
+          (change)="scopeDraftMode = 'all'"
+        />
+        <span i18n="@@allCollections">All collections</span>
+      </label>
+      <label class="scope-mode-choice">
+        <input
+          type="radio"
+          name="scopeMode"
+          value="selected"
+          [checked]="scopeDraftMode === 'selected'"
+          (change)="scopeDraftMode = 'selected'"
+        />
+        <span i18n="@@selectedCollections">Selected collections</span>
+      </label>
+      @if (scopeDraftMode === 'selected') {
+        <label for="scope-search">
+          <span i18n="@@searchCollections">Search Collections</span>
+          <input id="scope-search" name="scopeSearch" [(ngModel)]="scopeSearch" />
+        </label>
+        <div class="scope-choice-list">
+          @for (collection of filteredScopeChoices(); track collection.id) {
+            <label>
+              <input
+                type="checkbox"
+                [attr.data-collection-id]="collection.id"
+                [checked]="scopeDraftChecked(collection.id)"
+                (change)="setScopeDraftCollection(collection.id, $any($event.target).checked)"
+              />
+              <span>{{ collection.name }}</span>
+              @if (collection.is_default) {
+                <small i18n="@@defaultCollection">Default collection</small>
+              }
+              @if (collection.archived_at) {
+                <small i18n="@@archivedCollectionLabel">Archived</small>
+              }
+            </label>
+          }
+        </div>
+        @if (scopeDraftLimitExceeded()) {
+          <p
+            id="scope-choice-limit"
+            class="inline-error"
+            role="alert"
+            i18n="@@collectionScopeLimit"
+          >
+            Choose no more than 50 collections.
+          </p>
+        }
+      }
+      <div class="form-actions">
+        <button
+          class="primary"
+          type="button"
+          [attr.aria-describedby]="scopeDraftLimitExceeded() ? 'scope-choice-limit' : null"
+          [disabled]="
+            scopeDraftMode === 'selected' &&
+            (scopeDraftCollectionIds.length === 0 || scopeDraftLimitExceeded())
+          "
+          (click)="applyScopeDraft()"
+          i18n="@@applyScope"
+        >
+          Apply scope
+        </button>
+        <button type="button" (click)="cancelScopeChooser()" i18n="@@cancelAction">Cancel</button>
+      </div>
+    </section>
+  }
+
+  @if (showCollectionForm()) {
+    <form
+      id="new-collection-form"
+      class="inline-form collection-form"
+      (ngSubmit)="createCollection()"
+    >
+      <label for="new-collection" i18n="@@collectionName">Collection name</label>
+      <input
+        #newCollectionNameInput
+        id="new-collection"
+        name="newCollection"
+        [(ngModel)]="newCollectionName"
+        maxlength="200"
+        [disabled]="collectionMutation() === 'create'"
+        required
+      />
+      <label for="new-collection-description" i18n="@@collectionDescription">Description</label>
+      <textarea
+        id="new-collection-description"
+        name="newCollectionDescription"
+        [(ngModel)]="newCollectionDescription"
+        maxlength="10000"
+        rows="3"
+        [disabled]="collectionMutation() === 'create'"
+      ></textarea>
+      <div class="form-actions">
+        <button
+          class="primary"
+          type="submit"
+          [disabled]="!newCollectionName.trim() || collectionMutation() === 'create'"
+          i18n="@@createCollection"
+        >
+          Create collection
+        </button>
+        <button
+          type="button"
+          [disabled]="collectionMutation() === 'create'"
+          (click)="cancelNewCollection()"
+          i18n="@@cancelAction"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (showSettings() && selected()) {
+    <section id="collection-settings-panel" class="settings-panel ui-surface">
+      <div class="collection-details">
+        <h2 i18n="@@editCollectionTitle">Collection details</h2>
+        @if (selected()?.is_default) {
+          <p class="collection-state" i18n="@@defaultCollection">Default collection</p>
+        }
+        <form class="stack-form" (ngSubmit)="saveCollection()">
+          <label for="edit-collection-name" i18n="@@collectionName">Collection name</label>
+          <input
+            id="edit-collection-name"
+            name="editCollectionName"
+            [(ngModel)]="collectionEditName"
+            required
+            maxlength="200"
+            [disabled]="collectionMutation() === 'update'"
+          />
+          <label for="edit-collection-description" i18n="@@collectionDescription"
+            >Description</label
+          >
+          <textarea
+            id="edit-collection-description"
+            name="editCollectionDescription"
+            [(ngModel)]="collectionEditDescription"
+            maxlength="10000"
+            rows="3"
+            [disabled]="collectionMutation() === 'update'"
+          ></textarea>
+          <div class="form-actions">
+            <button
+              type="submit"
+              [disabled]="!collectionEditName.trim() || collectionMutation() === 'update'"
+              i18n="@@saveCollection"
+            >
+              Save collection
+            </button>
+            <button
+              type="button"
+              [disabled]="collectionMutation() === 'update'"
+              (click)="cancelCollectionEdit()"
+              i18n="@@cancelAction"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+        <app-collection-showcase-settings
+          [collectionId]="selectedId()"
+          [archived]="!!selected()?.archived_at"
+          [activeCollectionLink]="!!shareState()?.active"
+          (chooseItems)="chooseShowcaseItems($event)"
+          (savedVisibility)="updateShowcaseVisibility(selectedId(), $event)"
+        />
+        <section class="visibility-control" aria-labelledby="collection-share-heading">
+          <h3 id="collection-share-heading" tabindex="-1" i18n="@@shareLink">Share link</h3>
+          <p i18n="@@shareLinkDifference">
+            Anyone with this link can view the collection. Creating a link does not change whether
+            the collection is public. You can turn this link off at any time.
+          </p>
+          <p class="operation-status" i18n="@@collectionLiveShareWarning">
+            The link also shows active items you add later. It never shows personal photos, prices,
+            purchase or seller details, or private notes. Turning off the link does not hide content
+            you have made public separately.
+          </p>
+          @if (shareState(); as share) {
+            @if (share.active) {
+              <p>
+                <span i18n="@@shareLinkActive">Share link active</span>
+                @if (share.token_hint) {
+                  <span> · …{{ share.token_hint }}</span>
+                }
+              </p>
+              @if (shareUrl()) {
+                <label for="collection-share-url" i18n="@@shareUrl">Share URL</label>
+                <input id="collection-share-url" class="share-url" [value]="shareUrl()" readonly />
+                <button type="button" (click)="copyCollectionShareLink()" i18n="@@copyLink">
+                  Copy link
+                </button>
+              } @else {
+                <p i18n="@@shareSecretUnavailable">
+                  For security, the original address is shown only when created. Create a new link
+                  if you need another copy.
+                </p>
+              }
+              <div class="form-actions">
+                <button
+                  type="button"
+                  [disabled]="sharePending()"
+                  (click)="regenerateCollectionShareLink()"
+                  i18n="@@regenerateLink"
+                >
+                  Create new link
+                </button>
+                <button
+                  type="button"
+                  [disabled]="sharePending()"
+                  (click)="revokeCollectionShareLink()"
+                  i18n="@@revokeLink"
+                >
+                  Revoke link
+                </button>
+              </div>
+            } @else {
+              <button
+                type="button"
+                [disabled]="sharePending()"
+                (click)="createCollectionShareLink()"
+                i18n="@@createShareLink"
+              >
+                Create share link
+              </button>
+            }
+          } @else {
+            <p class="operation-status" role="status" i18n="@@shareStateLoading">
+              Loading share-link state…
+            </p>
+          }
+          @if (shareStatus()) {
+            <p class="operation-status" role="status">{{ shareStatus() }}</p>
+          }
+          @if (shareError()) {
+            <p class="error" role="alert">{{ shareError() }}</p>
+          }
+        </section>
+      </div>
+      <details class="advanced-settings">
+        <summary i18n="@@advancedCollectionSettings">Advanced</summary>
+        <div class="advanced-settings-grid">
+          <div>
+            <h2 i18n="@@categoriesTitle">Categories</h2>
+            <p i18n="@@categoriesHelp">
+              Categories belong only to this collection. Inactive categories stay on existing items.
+            </p>
+            <form class="inline-form" (ngSubmit)="createCategory()">
+              <label class="sr-only" for="new-category-name" i18n="@@newCategoryName"
+                >New category name</label
+              >
+              <input
+                id="new-category-name"
+                name="categoryName"
+                [(ngModel)]="newCategoryName"
+                placeholder="New category"
+                i18n-placeholder="@@newCategoryPlaceholder"
+              />
+              <button type="submit" i18n="@@addCategory">Add category</button>
+            </form>
+            <ul class="compact-list">
+              @for (category of categories(); track category.id) {
+                <li>
+                  <input
+                    [(ngModel)]="category.name"
+                    [name]="'category-' + category.id"
+                    [attr.aria-label]="categoryNameLabel(category.name)"
+                    (change)="saveCategory(category)"
+                  />
+                  <input
+                    class="order"
+                    type="number"
+                    min="0"
+                    [(ngModel)]="category.sort_order"
+                    [name]="'category-order-' + category.id"
+                    (change)="saveCategory(category)"
+                    [attr.aria-label]="categorySortOrderLabel(category.name)"
+                  />
+                  <button
+                    type="button"
+                    (click)="toggleCategory(category)"
+                    [attr.aria-label]="categoryActionLabel(category)"
+                  >
+                    {{ categoryAction(category) }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </div>
+          <div>
+            <h2 i18n="@@characteristicsTitle">Custom characteristics</h2>
+            <form class="stack-form" (ngSubmit)="createCharacteristic()">
+              <label class="sr-only" for="new-characteristic-name" i18n="@@characteristicName"
+                >Characteristic name</label
+              >
+              <input
+                id="new-characteristic-name"
+                name="characteristicName"
+                [(ngModel)]="newCharacteristicName"
+                placeholder="Characteristic name"
+                i18n-placeholder="@@characteristicNamePlaceholder"
+              />
+              <label class="sr-only" for="new-characteristic-type" i18n="@@characteristicType"
+                >Characteristic type</label
+              >
+              <select
+                id="new-characteristic-type"
+                name="characteristicType"
+                [(ngModel)]="newCharacteristicType"
+              >
+                <option value="text" i18n="@@characteristicText">Text</option>
+                <option value="number" i18n="@@characteristicNumber">Number</option>
+                <option value="boolean" i18n="@@characteristicBoolean">Yes / no</option>
+                <option value="date" i18n="@@characteristicDate">Date</option>
+                <option value="select" i18n="@@characteristicSelect">Select</option>
+                <option value="multi_select" i18n="@@characteristicMultiSelect">
+                  Multiple select
+                </option>
+              </select>
+              @if (newCharacteristicType === 'select' || newCharacteristicType === 'multi_select') {
+                <label
+                  class="sr-only"
+                  for="new-characteristic-options"
+                  i18n="@@characteristicOptions"
+                  >Characteristic options</label
+                >
+                <input
+                  id="new-characteristic-options"
+                  name="characteristicOptions"
+                  [(ngModel)]="newCharacteristicOptions"
+                  placeholder="Options, separated by commas"
+                  i18n-placeholder="@@characteristicOptionsPlaceholder"
+                />
+              }
+              <button type="submit" i18n="@@addCharacteristic">Add characteristic</button>
+            </form>
+            <ul class="compact-list">
+              @for (definition of definitions(); track definition.id) {
+                <li>
+                  <input
+                    [(ngModel)]="definition.name"
+                    [name]="'definition-' + definition.id"
+                    [attr.aria-label]="characteristicNameLabel(definition.name)"
+                    (change)="saveDefinition(definition)"
+                  />
+                  <input
+                    class="order"
+                    type="number"
+                    min="0"
+                    [(ngModel)]="definition.sort_order"
+                    [name]="'definition-order-' + definition.id"
+                    (change)="saveDefinition(definition)"
+                    [attr.aria-label]="characteristicSortOrderLabel(definition.name)"
+                  />
+                  <small>{{ definition.value_type }}</small>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </details>
+      <section aria-labelledby="collection-archive-title">
+        <h2 id="collection-archive-title" i18n="@@collectionArchiveTitle">Collection archive</h2>
+        @if (selected()?.archived_at) {
+          <p i18n="@@archivedCollectionHelp">
+            Items and history remain available. Restore this collection before adding new items,
+            importing, or converting Favourites entries into it.
+          </p>
+          <button
+            type="button"
+            [disabled]="!!collectionMutation()"
+            (click)="restoreCollection()"
+            i18n="@@restoreCollection"
+          >
+            Restore collection
+          </button>
+        } @else if (selected()?.is_default) {
+          <p i18n="@@defaultCollectionArchiveHelp">
+            The default collection cannot be archived. Choose another active default first.
+          </p>
+        } @else {
+          <p i18n="@@archiveCollectionHelp">
+            Archiving preserves every item and historical record but removes this collection from
+            active target choices.
+          </p>
+          <button
+            type="button"
+            [disabled]="!!collectionMutation()"
+            (click)="archiveCollection()"
+            i18n="@@archiveCollection"
+          >
+            Archive collection
+          </button>
+        }
+      </section>
+      <section class="danger-zone" aria-labelledby="collection-danger-title">
+        <h2 id="collection-danger-title" i18n="@@collectionDangerZone">Delete collection</h2>
+        @if (selected()?.is_default) {
+          <p i18n="@@defaultCollectionDeleteHelp">
+            The default collection cannot be deleted. Choose another collection as the default
+            first.
+          </p>
+        } @else {
+          <p i18n="@@collectionDeleteHelp">
+            Only an entirely empty collection can be deleted. Items are never cascade-deleted.
+          </p>
+          <button
+            class="danger"
+            type="button"
+            [disabled]="!!collectionMutation()"
+            (click)="deleteCollection()"
+            i18n="@@deleteCollection"
+          >
+            Delete collection
+          </button>
+        }
+      </section>
+    </section>
+  }
+
+  <div class="state-navigation">
+    <span id="state-navigation-hint" class="sr-only" i18n="@@stateNavigationHint">
+      Scroll horizontally for more item views.
+    </span>
+    <div
+      class="role-tabs ui-tabs"
+      role="tablist"
+      aria-label="Item views"
+      i18n-aria-label="@@itemViewTabs"
+      [attr.aria-describedby]="workspace.demo ? null : 'state-navigation-hint'"
+      tabindex="-1"
+      (keydown)="navigateStateTabs($event)"
+      data-testid="collection-state-navigation"
+    >
+      <button
+        id="state-tab-collection"
+        type="button"
+        role="tab"
+        [attr.aria-selected]="section() === 'collection'"
+        [attr.tabindex]="section() === 'collection' ? 0 : -1"
+        aria-controls="collection-state-panel"
+        (click)="chooseSection('collection')"
+      >
+        <span i18n="@@currentCollection">Collection</span>
+        <strong>{{ sectionCounts().collection }}</strong>
+      </button>
+      <button
+        id="state-tab-duplicate"
+        type="button"
+        role="tab"
+        [attr.aria-selected]="section() === 'duplicate'"
+        [attr.tabindex]="section() === 'duplicate' ? 0 : -1"
+        aria-controls="collection-state-panel"
+        (click)="chooseSection('duplicate')"
+      >
+        <span i18n="@@duplicates">Duplicates</span>
+        <strong>{{ sectionCounts().duplicate }}</strong>
+      </button>
+      @if (!workspace.demo) {
+        <button
+          id="state-tab-former"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="section() === 'former'"
+          [attr.tabindex]="section() === 'former' ? 0 : -1"
+          aria-controls="collection-state-panel"
+          (click)="chooseSection('former')"
+          i18n="@@formerItems"
+        >
+          Former Items
+        </button>
+        <button
+          id="state-tab-archive"
+          type="button"
+          role="tab"
+          [attr.aria-selected]="section() === 'archive'"
+          [attr.tabindex]="section() === 'archive' ? 0 : -1"
+          aria-controls="collection-state-panel"
+          (click)="chooseSection('archive')"
+          i18n="@@archiveTab"
+        >
+          Archive
+        </button>
+      }
+      <button
+        id="state-tab-deleted"
+        type="button"
+        role="tab"
+        [attr.aria-selected]="section() === 'deleted'"
+        [attr.tabindex]="section() === 'deleted' ? 0 : -1"
+        aria-controls="collection-state-panel"
+        (click)="chooseSection('deleted')"
+        i18n="@@recentlyDeleted"
+      >
+        Recently Deleted
+      </button>
+    </div>
+  </div>
+
+  <section
+    id="collection-state-panel"
+    class="state-panel"
+    role="tabpanel"
+    [attr.aria-labelledby]="activeStateTabId()"
+    tabindex="0"
+  >
+    <div class="toolbar ui-surface" [hidden]="showFirstItemChoices()">
+      <div class="toolbar-primary">
+        <form class="search" (ngSubmit)="applySearch()">
+          <label class="sr-only" for="search" i18n="@@searchItems">Search items</label>
+          <input
+            id="search"
+            name="search"
+            [(ngModel)]="search"
+            placeholder="Search name, maker, model or article"
+            i18n-placeholder="@@searchPlaceholder"
+          />
+          <button class="primary" type="submit" i18n="@@searchAction">Search</button>
+          @if (search || appliedSearch) {
+            <button class="search-clear" type="button" (click)="clearSearch()" i18n="@@clearSearch">
+              Clear search
+            </button>
+          }
+        </form>
+        <div class="view-switch" role="group" aria-label="View" i18n-aria-label="@@viewSwitch">
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === 'table'"
+            (click)="changeView('table')"
+            i18n="@@tableView"
+          >
+            Table
+          </button>
+          <button
+            type="button"
+            [attr.aria-pressed]="view() === 'gallery'"
+            (click)="changeView('gallery')"
+            i18n="@@galleryView"
+          >
+            Gallery
+          </button>
+        </div>
+        @if (workspace.demo) {
+          <button
+            type="button"
+            class="demo-options-toggle"
+            [attr.aria-expanded]="demoOptionsOpen()"
+            aria-controls="collection-navigator-options"
+            (click)="demoOptionsOpen.set(!demoOptionsOpen())"
+            i18n="@@demoCollectionOptions"
+          >
+            Sort &amp; filter
+          </button>
+        }
+      </div>
+      <div
+        id="collection-navigator-options"
+        class="toolbar-secondary"
+        [class.demo-options-open]="demoOptionsOpen()"
+      >
+        <div class="sort-controls">
+          <label for="sort">
+            <span i18n="@@sortItems">Sort</span>
+            <select
+              #sortControl
+              id="sort"
+              [ngModel]="sortBy"
+              (ngModelChange)="changeSortKey($event)"
+            >
+              <option value="created_at" i18n="@@sortRecentlyAdded">Recently added</option>
+              <option value="name" i18n="@@sortName">Name</option>
+              <option value="production_date" i18n="@@sortProductionDate">Production date</option>
+              <option value="manufacturer" i18n="@@sortManufacturer">Manufacturer</option>
+              <option value="model_number" i18n="@@modelNumber">Model number</option>
+              <option value="acquisition_date" i18n="@@sortAcquisitionDate">
+                Acquisition date
+              </option>
+              <option value="acquisition_price" i18n="@@sortAcquisitionPrice">
+                Acquisition price
+              </option>
+              <option value="seller" i18n="@@sortSeller">Seller</option>
+            </select>
+          </label>
+          <label for="sort-direction">
+            <span i18n="@@sortDirection">Direction</span>
+            <select
+              id="sort-direction"
+              [ngModel]="sortDirection"
+              (ngModelChange)="changeSortDirection($event)"
+            >
+              <option value="asc" i18n="@@sortAscending">Ascending</option>
+              <option value="desc" i18n="@@sortDescending">Descending</option>
+            </select>
+          </label>
+        </div>
+        <details #filterPanel class="filters">
+          <summary>
+            <span i18n="@@filters">Filters</span>
+            @if (activeFilterCount()) {
+              <span class="filter-count">{{ activeFilterCount() }}</span>
+            }
+          </summary>
+          <div class="filter-grid">
+            @if (section() === 'former') {
+              <label for="filter-lifecycle">
+                <span i18n="@@lifecycleFilter">Lifecycle</span>
+                <select id="filter-lifecycle" name="filterLifecycle" [(ngModel)]="filterLifecycle">
+                  <option value="" i18n="@@allFormerItems">All former items</option>
+                  <option value="sold" i18n="@@lifecycleSold">Sold</option>
+                  <option value="exchanged" i18n="@@lifecycleExchanged">Exchanged</option>
+                  <option value="gifted" i18n="@@lifecycleGifted">Gifted</option>
+                  @if (appliedLifecycle === 'lost' || appliedLifecycle === 'disposed') {
+                    <option [value]="appliedLifecycle">
+                      {{ lifecycleLabel(appliedLifecycle) }}
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+            <label for="filter-condition">
+              <span i18n="@@conditionColumn">Condition</span>
+              <select id="filter-condition" name="filterCondition" [(ngModel)]="filterCondition">
+                <option value="" i18n="@@allValues">All</option>
+                <option value="mint" i18n="@@conditionMint">Mint</option>
+                <option value="excellent" i18n="@@conditionExcellent">Excellent</option>
+                <option value="good" i18n="@@conditionGood">Good</option>
+                <option value="fair" i18n="@@conditionFair">Fair</option>
+                <option value="poor" i18n="@@conditionPoor">Poor</option>
+                <option value="damaged" i18n="@@conditionDamaged">Damaged</option>
+                <option value="unknown" i18n="@@conditionUnknown">Unknown</option>
+                <option value="other" i18n="@@conditionOther">Other</option>
+              </select>
+            </label>
+            <label for="filter-manufacturer">
+              <span i18n="@@manufacturerColumn">Manufacturer</span>
+              <input
+                id="filter-manufacturer"
+                name="filterManufacturer"
+                [(ngModel)]="filterManufacturer"
+              />
+            </label>
+            <label for="filter-brand">
+              <span i18n="@@prototypeBrand">Brand</span>
+              <input id="filter-brand" name="filterBrand" [(ngModel)]="filterBrand" />
+            </label>
+            <label for="filter-series">
+              <span i18n="@@seriesLabel">Series</span>
+              <input id="filter-series" name="filterSeries" [(ngModel)]="filterSeries" />
+            </label>
+            <label for="filter-scale">
+              <span i18n="@@scaleColumn">Scale</span>
+              <input id="filter-scale" name="filterScale" [(ngModel)]="filterScale" />
+            </label>
+            <label for="filter-vehicle-type">
+              <span i18n="@@vehicleType">Vehicle type</span>
+              <input
+                id="filter-vehicle-type"
+                name="filterVehicleType"
+                [(ngModel)]="filterVehicleType"
+              />
+            </label>
+            <label for="filter-category">
+              <span i18n="@@category">Category</span>
+              <select id="filter-category" name="filterCategory" [(ngModel)]="filterCategoryId">
+                <option value="" i18n="@@allValues">All</option>
+                @for (category of categories(); track category.id) {
+                  <option [value]="category.id">{{ categoryFilterLabel(category) }}</option>
+                }
+              </select>
+            </label>
+            <fieldset class="navigator-filter-group">
+              <legend i18n="@@navigatorDateRanges">Date ranges</legend>
+              <label for="filter-acquired-year">
+                <span i18n="@@navigatorAcquiredYear">Acquisition year</span>
+                <input
+                  id="filter-acquired-year"
+                  name="filterAcquiredYear"
+                  type="number"
+                  min="1000"
+                  max="2999"
+                  inputmode="numeric"
+                  [ngModel]="filterAcquiredYear"
+                  (ngModelChange)="setAcquisitionYear($event)"
+                />
+                <small i18n="@@navigatorYearShortcutHelp"
+                  >A year includes January 1 through December 31.</small
+                >
+              </label>
+              <div class="filter-pair">
+                <label for="filter-acquired-from">
+                  <span i18n="@@navigatorAcquiredFrom">Acquired from</span>
+                  <input
+                    id="filter-acquired-from"
+                    name="filterAcquiredFrom"
+                    type="date"
+                    [(ngModel)]="filterAcquiredFrom"
+                    [attr.aria-invalid]="filterErrorField() === 'filter-acquired-from'"
+                    [attr.aria-describedby]="
+                      filterErrorField() === 'filter-acquired-from'
+                        ? 'navigator-filter-error'
+                        : null
+                    "
+                  />
+                </label>
+                <label for="filter-acquired-to">
+                  <span i18n="@@navigatorAcquiredTo">Acquired to</span>
+                  <input
+                    id="filter-acquired-to"
+                    name="filterAcquiredTo"
+                    type="date"
+                    [(ngModel)]="filterAcquiredTo"
+                  />
+                </label>
+              </div>
+              <label for="filter-acquisition-date-state">
+                <span i18n="@@navigatorAcquisitionDateState">Acquisition date</span>
+                <select
+                  id="filter-acquisition-date-state"
+                  name="filterAcquisitionDateState"
+                  [(ngModel)]="filterAcquisitionDateState"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-acquisition-date-state'"
+                >
+                  <option value="" i18n="@@allValues">All</option>
+                  <option value="known" i18n="@@navigatorKnown">Known</option>
+                  <option value="unknown" i18n="@@navigatorUnknown">Explicitly unknown</option>
+                  <option value="missing" i18n="@@navigatorMissing">Missing</option>
+                </select>
+              </label>
+              <label for="filter-produced-year">
+                <span i18n="@@navigatorProducedYear">Production year</span>
+                <input
+                  id="filter-produced-year"
+                  name="filterProducedYear"
+                  type="number"
+                  min="1000"
+                  max="2999"
+                  inputmode="numeric"
+                  [ngModel]="filterProducedYear"
+                  (ngModelChange)="setProductionYear($event)"
+                />
+                <small i18n="@@navigatorYearShortcutHelp"
+                  >A year includes January 1 through December 31.</small
+                >
+              </label>
+              <div class="filter-pair">
+                <label for="filter-produced-from">
+                  <span i18n="@@navigatorProducedFrom">Produced from</span>
+                  <input
+                    id="filter-produced-from"
+                    name="filterProducedFrom"
+                    type="date"
+                    [(ngModel)]="filterProducedFrom"
+                    [attr.aria-invalid]="filterErrorField() === 'filter-produced-from'"
+                  />
+                </label>
+                <label for="filter-produced-to">
+                  <span i18n="@@navigatorProducedTo">Produced to</span>
+                  <input
+                    id="filter-produced-to"
+                    name="filterProducedTo"
+                    type="date"
+                    [(ngModel)]="filterProducedTo"
+                  />
+                </label>
+              </div>
+              <label for="filter-production-date-state">
+                <span i18n="@@navigatorProductionDateState">Production date</span>
+                <select
+                  id="filter-production-date-state"
+                  name="filterProductionDateState"
+                  [(ngModel)]="filterProductionDateState"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-production-date-state'"
+                >
+                  <option value="" i18n="@@allValues">All</option>
+                  <option value="known" i18n="@@navigatorKnown">Known</option>
+                  <option value="unknown" i18n="@@navigatorUnknown">Explicitly unknown</option>
+                  <option value="missing" i18n="@@navigatorMissing">Missing</option>
+                </select>
+              </label>
+            </fieldset>
+            <fieldset class="navigator-filter-group">
+              <legend i18n="@@navigatorIdentityFilters">Exact identity</legend>
+              <label for="filter-model-number-exact">
+                <span i18n="@@navigatorExactModelNumber">Exact model number</span>
+                <input
+                  id="filter-model-number-exact"
+                  name="filterModelNumberExact"
+                  [(ngModel)]="filterModelNumberExact"
+                  maxlength="100"
+                />
+              </label>
+              <label for="filter-issue-number-exact">
+                <span i18n="@@navigatorExactIssueNumber">Exact issue number</span>
+                <input
+                  id="filter-issue-number-exact"
+                  name="filterIssueNumberExact"
+                  [(ngModel)]="filterIssueNumberExact"
+                  maxlength="64"
+                />
+              </label>
+            </fieldset>
+            <fieldset class="navigator-filter-group">
+              <legend i18n="@@navigatorAcquisitionFilters">Acquisition</legend>
+              <label for="filter-acquisition-state">
+                <span i18n="@@navigatorAcquisitionState">Acquisition record</span>
+                <select
+                  id="filter-acquisition-state"
+                  name="filterAcquisitionState"
+                  [(ngModel)]="filterAcquisitionState"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-acquisition-state'"
+                >
+                  <option value="" i18n="@@allValues">All</option>
+                  <option value="present" i18n="@@navigatorPresent">Present</option>
+                  <option value="missing" i18n="@@navigatorMissing">Missing</option>
+                </select>
+              </label>
+              <label for="filter-seller">
+                <span i18n="@@navigatorExactSeller">Exact seller</span>
+                <input
+                  id="filter-seller"
+                  name="filterSeller"
+                  [(ngModel)]="filterSeller"
+                  maxlength="200"
+                />
+              </label>
+              <label for="filter-seller-state">
+                <span i18n="@@navigatorSellerState">Seller data</span>
+                <select
+                  id="filter-seller-state"
+                  name="filterSellerState"
+                  [(ngModel)]="filterSellerState"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-seller-state'"
+                >
+                  <option value="" i18n="@@allValues">All</option>
+                  <option value="present" i18n="@@navigatorPresent">Present</option>
+                  <option value="missing" i18n="@@navigatorMissing">Missing</option>
+                </select>
+              </label>
+            </fieldset>
+            <fieldset class="navigator-filter-group">
+              <legend i18n="@@navigatorAcquisitionPrice">Acquisition price</legend>
+              <div class="filter-pair">
+                <label for="filter-price-min">
+                  <span i18n="@@navigatorPriceMin">Minimum</span>
+                  <input
+                    id="filter-price-min"
+                    name="filterPriceMin"
+                    inputmode="decimal"
+                    [(ngModel)]="filterPriceMin"
+                    [attr.aria-invalid]="filterErrorField() === 'filter-price-min'"
+                  />
+                </label>
+                <label for="filter-price-max">
+                  <span i18n="@@navigatorPriceMax">Maximum</span>
+                  <input
+                    id="filter-price-max"
+                    name="filterPriceMax"
+                    inputmode="decimal"
+                    [(ngModel)]="filterPriceMax"
+                  />
+                </label>
+              </div>
+              <label for="filter-price-currency">
+                <span i18n="@@navigatorPriceCurrency">Currency for price filtering</span>
+                <input
+                  id="filter-price-currency"
+                  name="filterPriceCurrency"
+                  [(ngModel)]="filterPriceCurrency"
+                  maxlength="3"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-price-currency'"
+                />
+              </label>
+              <label for="filter-price-state">
+                <span i18n="@@navigatorPriceState">Price data</span>
+                <select
+                  id="filter-price-state"
+                  name="filterPriceState"
+                  [(ngModel)]="filterPriceState"
+                  [attr.aria-invalid]="filterErrorField() === 'filter-price-state'"
+                >
+                  <option value="" i18n="@@allValues">All</option>
+                  <option value="present" i18n="@@navigatorPresent">Present, including zero</option>
+                  <option value="missing" i18n="@@navigatorMissing">Missing</option>
+                </select>
+              </label>
+              <app-info-disclosure
+                label="Prices are filtered and sorted only within one selected currency. No conversion is applied."
+                i18n-label="@@navigatorCurrencyHelp"
+              >
+                <p i18n="@@navigatorCurrencyHelp">
+                  Prices are filtered and sorted only within one selected currency. No conversion is
+                  applied.
+                </p>
+              </app-info-disclosure>
+            </fieldset>
+            <fieldset class="tag-filter" [attr.aria-busy]="tagsLoading()">
+              <legend i18n="@@filterByTag">Filter by Tag</legend>
+              @if (tagsLoading()) {
+                <p class="operation-status" role="status" i18n="@@loadingTags">Loading Tags…</p>
+              } @else if (tagsError()) {
+                <div class="inline-error" role="alert">
+                  <span>{{ tagsError() }}</span>
+                  <button type="button" (click)="loadTags()" i18n="@@retryAction">Retry</button>
+                </div>
+              } @else if (tags().length === 0) {
+                <p class="hint" i18n="@@noTagsYet">No Tags yet.</p>
+              } @else {
+                <div class="tag-choice-list">
+                  @for (tag of tags(); track tag.id) {
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="tagFilterChecked(tag.id)"
+                        (change)="setTagFilter(tag.id, $any($event.target).checked)"
+                      />
+                      <span>{{ tag.name }}</span>
+                    </label>
+                  }
+                </div>
+                <p class="hint" i18n="@@tagFilterAndHelp">Items must have every selected Tag.</p>
+              }
+            </fieldset>
+            <button type="button" (click)="applyFilters()" i18n="@@applyFilters">
+              Apply filters
+            </button>
+            <button type="button" (click)="resetFilters()" i18n="@@clearFilters">
+              Clear filters
+            </button>
+            @if (filterError()) {
+              <p
+                id="navigator-filter-error"
+                class="inline-error navigator-filter-error"
+                role="alert"
+              >
+                {{ filterError() }}
+              </p>
+            }
+          </div>
+        </details>
+        <div class="navigator-actions">
+          <button type="button" (click)="refreshResults()" i18n="@@refreshResults">
+            Refresh results
+          </button>
+          <button type="button" (click)="clearNavigator()" i18n="@@clearNavigator">Clear</button>
+        </div>
+      </div>
+      @if (activeFilterCount()) {
+        <div class="active-filter-state" role="status" aria-live="polite">
+          <span i18n="@@activeFilters">Active filters</span>
+          <div class="active-filter-chips">
+            @for (chip of activeFilterChips(); track chip.key) {
+              <button
+                type="button"
+                (click)="removeFilterChip(chip.key)"
+                [attr.aria-label]="chip.label"
+              >
+                <span>{{ chip.label }}</span
+                ><span aria-hidden="true">×</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="operation-status" role="status" aria-live="polite" i18n="@@loadingItems">
+        Loading items…
+      </p>
+    }
+    @if (selectedId() && showcaseItemAction(); as action) {
+      <div class="showcase-selection ui-surface" id="showcase-item-selection" tabindex="-1">
+        @if (action === 'photos') {
+          <p i18n="@@showcaseSelectModelForPhotos">
+            Open a model below to choose its public photos.
+          </p>
+        } @else {
+          <p i18n="@@showcaseSelectModelForVisibility">
+            Open a model below to change its visibility.
+          </p>
+        }
+        <button type="button" (click)="openShowcaseSettings()" i18n="@@showcaseBackToSettings">
+          Back to showcase settings
+        </button>
+      </div>
+    }
+
+    @if (itemsError()) {
+      <div class="alert" role="alert">
+        <p>{{ itemsError() }}</p>
+        @if (scopeRecoveryRequired()) {
+          <button
+            type="button"
+            [attr.aria-expanded]="scopeChooserOpen()"
+            aria-controls="collection-scope-chooser"
+            (click)="openScopeChooser()"
+            i18n="@@chooseCollections"
+          >
+            Choose Collections
+          </button>
+        } @else {
+          <button type="button" (click)="loadItems()" i18n="@@retryAction">Retry</button>
+        }
+      </div>
+    }
+    @if (!loading() && !itemsError() && !showFirstItemChoices()) {
+      <p class="result-count" role="status" aria-live="polite">{{ resultCountLabel() }}</p>
+    }
+
+    @if (!loading() && !itemsError() && items().length === 0) {
+      <div class="empty ui-empty-state">
+        @if (hasAppliedQuery()) {
+          <h2 i18n="@@noMatchingItems">No matching items</h2>
+          <p i18n="@@noMatchingItemsHelp">Items may be hidden by the current search or filters.</p>
+          <div class="empty-actions">
+            @if (appliedSearch) {
+              <button type="button" (click)="clearSearch()" i18n="@@clearSearch">
+                Clear search
+              </button>
+            }
+            @if (activeFilterCount()) {
+              <button type="button" (click)="resetFilters()" i18n="@@clearFilters">
+                Clear filters
+              </button>
+            }
+          </div>
+        } @else {
+          <h2>{{ emptyTitle() }}</h2>
+        }
+        @if (showFirstItemChoices() && canAddItems()) {
+          <div class="empty-actions">
+            <button
+              class="primary"
+              type="button"
+              (click)="openQuickAdd()"
+              i18n="@@collectionAddManually"
+            >
+              Add manually
+            </button>
+            <ng-container *ngTemplateOutlet="otherAddOptions" />
+          </div>
+        }
+        @if (!workspace.demo && showFirstItemChoices()) {
+          <a class="empty-storage-link" routerLink="/collections/local" i18n="@@useLocalCollection">
+            Use on-device storage
+          </a>
+        }
+      </div>
+    } @else if (!loading() && !itemsError() && view() === 'table') {
+      <div class="table-wrap desktop-item-table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" i18n="@@itemNameColumn">Name</th>
+              <th scope="col" i18n="@@colourLabel">Colour</th>
+              <th scope="col" i18n="@@productionDate">Production date</th>
+              <th scope="col" i18n="@@manufacturerColumn">Manufacturer</th>
+              <th scope="col" i18n="@@scaleColumn">Scale</th>
+              <th scope="col" i18n="@@modelNumber">Model number</th>
+              <th scope="col"><span class="sr-only" i18n="@@actionsColumn">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item.id) {
+              <tr>
+                <td>
+                  @if (section() === 'deleted') {
+                    <strong>{{ item.name }}</strong>
+                  } @else {
+                    <a
+                      [routerLink]="workspace.link('/items', item.id)"
+                      [queryParams]="itemReturnQuery(true)"
+                      [attr.data-collection-item-link]="item.id"
+                      (click)="rememberItemReturn(item.id)"
+                      >{{ item.name }}</a
+                    >
+                  }
+                  @if (section() === 'former' || section() === 'archive') {
+                    <small class="lifecycle">{{ lifecycleLabel(item.lifecycle_status) }}</small>
+                  }
+                  @if (section() === 'deleted') {
+                    <small class="lifecycle"
+                      >{{ deletedKindLabel(item) }} · {{ recoveryDeadline(item) }}</small
+                    >
+                  }
+                  @if (!selectedId() && item.collection_name) {
+                    <small class="collection-context">{{ item.collection_name }}</small>
+                  }
+                </td>
+                <td>
+                  @if (item.colour || item.colour_hex) {
+                    <span class="colour-value">
+                      <span
+                        class="colour-swatch"
+                        [style.background-color]="colourStyle(item.colour, item.colour_hex)"
+                        aria-hidden="true"
+                      ></span>
+                      @if (item.colour) {
+                        {{ item.colour }}
+                      } @else {
+                        <span i18n="@@customColourShade">Custom shade</span>
+                      }
+                    </span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td>{{ productionLabel(item) }}</td>
+                <td>{{ item.model_manufacturer || '—' }}</td>
+                <td>{{ item.scale || '—' }}</td>
+                <td>{{ item.model_number || item.article_number || '—' }}</td>
+                <td>
+                  <details class="row-actions">
+                    <summary [attr.aria-label]="moreItemActionsLabel(item.name)">•••</summary>
+                    <div>
+                      @switch (section()) {
+                        @case ('collection') {
+                          @if (!workspace.demo) {
+                            <button type="button" (click)="move(item)">{{ moveLabel() }}</button>
+                          }
+                          <button
+                            type="button"
+                            (click)="openRemove(item)"
+                            i18n="@@removeItemAction"
+                          >
+                            Remove
+                          </button>
+                        }
+                        @case ('duplicate') {
+                          @if (!workspace.demo) {
+                            <button type="button" (click)="move(item)">{{ moveLabel() }}</button>
+                          }
+                          <button
+                            type="button"
+                            (click)="openRemove(item)"
+                            i18n="@@removeItemAction"
+                          >
+                            Remove
+                          </button>
+                        }
+                        @case ('former') {
+                          <button type="button" (click)="archive(item)" i18n="@@archiveTableAction">
+                            Archive
+                          </button>
+                        }
+                        @case ('archive') {
+                          <button
+                            type="button"
+                            (click)="unarchive(item)"
+                            i18n="@@unarchiveListAction"
+                          >
+                            Unarchive
+                          </button>
+                          <button
+                            class="danger"
+                            type="button"
+                            (click)="softDelete(item)"
+                            i18n="@@delete"
+                          >
+                            Delete
+                          </button>
+                        }
+                        @case ('deleted') {
+                          @if (recoveryAvailable(item)) {
+                            <button type="button" (click)="restore(item)" i18n="@@restore">
+                              Restore
+                            </button>
+                          } @else {
+                            <span class="expired-recovery" i18n="@@itemRecoveryExpiredShort">
+                              Recovery period ended
+                            </span>
+                          }
+                        }
+                      }
+                    </div>
+                  </details>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="mobile-item-list">
+        @for (item of items(); track item.id) {
+          <article class="mobile-item-row ui-surface">
+            @if (itemImageUrl(item); as imageUrl) {
+              <img
+                [src]="imageUrl"
+                [alt]="item.display_image?.alt_text || item.name"
+                (error)="recoverItemImage(item)"
+              />
+            } @else {
+              <div
+                class="mobile-photo-placeholder no-photo-placeholder"
+                [attr.role]="itemImageUnavailable(item) ? 'group' : 'img'"
+                [attr.aria-label]="itemImageLabel(item)"
+              >
+                <span class="no-photo-icon" aria-hidden="true"></span>
+                <small>{{ itemImageLabel(item) }}</small>
+                @if (itemImageUnavailable(item)) {
+                  <button type="button" (click)="retryItemImage(item)" i18n="@@retry">Retry</button>
+                }
+              </div>
+            }
+            <div class="mobile-item-copy">
+              @if (section() === 'deleted') {
+                <strong>{{ item.name }}</strong>
+              } @else {
+                <a
+                  [routerLink]="workspace.link('/items', item.id)"
+                  [queryParams]="itemReturnQuery(true)"
+                  [attr.data-collection-item-link]="item.id"
+                  (click)="rememberItemReturn(item.id)"
+                  >{{ item.name }}</a
+                >
+              }
+              @if (item.model_manufacturer || item.model_number) {
+                <small>
+                  {{ item.model_manufacturer
+                  }}{{ item.model_manufacturer && item.model_number ? ' · ' : ''
+                  }}{{ item.model_number }}
+                </small>
+              }
+              @if (!selectedId() && item.collection_name) {
+                <small class="collection-context">{{ item.collection_name }}</small>
+              }
+              @if (section() === 'deleted') {
+                <small>{{ deletedKindLabel(item) }}</small>
+                <small>{{ recoveryDeadline(item) }}</small>
+              }
+              @if (itemImageUrl(item) && itemImageAttribution(item); as attribution) {
+                <small class="owner-image-attribution">{{ attribution }}</small>
+              }
+              <div class="mobile-item-meta">
+                @if (item.colour || item.colour_hex) {
+                  <span class="colour-value">
+                    <span
+                      class="colour-swatch"
+                      [style.background-color]="colourStyle(item.colour, item.colour_hex)"
+                      aria-hidden="true"
+                    ></span>
+                    @if (item.colour) {
+                      {{ item.colour }}
+                    } @else {
+                      <span i18n="@@customColourShade">Custom shade</span>
+                    }
+                  </span>
+                }
+                @if (item.production_date) {
+                  <span>{{ productionLabel(item) }}</span>
+                }
+                @if (item.scale) {
+                  <span>{{ item.scale }}</span>
+                }
+                @if (section() === 'former' || section() === 'archive') {
+                  <span>{{ lifecycleLabel(item.lifecycle_status) }}</span>
+                }
+              </div>
+            </div>
+            <details class="row-actions">
+              <summary [attr.aria-label]="moreItemActionsLabel(item.name)">•••</summary>
+              <div>
+                @switch (section()) {
+                  @case ('collection') {
+                    @if (!workspace.demo) {
+                      <button type="button" (click)="move(item)">{{ moveLabel() }}</button>
+                    }
+                    <button type="button" (click)="openRemove(item)" i18n="@@removeItemAction">
+                      Remove
+                    </button>
+                  }
+                  @case ('duplicate') {
+                    @if (!workspace.demo) {
+                      <button type="button" (click)="move(item)">{{ moveLabel() }}</button>
+                    }
+                    <button type="button" (click)="openRemove(item)" i18n="@@removeItemAction">
+                      Remove
+                    </button>
+                  }
+                  @case ('former') {
+                    <button type="button" (click)="archive(item)" i18n="@@archiveTableAction">
+                      Archive
+                    </button>
+                  }
+                  @case ('archive') {
+                    <button type="button" (click)="unarchive(item)" i18n="@@unarchiveListAction">
+                      Unarchive
+                    </button>
+                    <button class="danger" type="button" (click)="softDelete(item)" i18n="@@delete">
+                      Delete
+                    </button>
+                  }
+                  @case ('deleted') {
+                    @if (recoveryAvailable(item)) {
+                      <button type="button" (click)="restore(item)" i18n="@@restore">
+                        Restore
+                      </button>
+                    } @else {
+                      <span class="expired-recovery" i18n="@@itemRecoveryExpiredShort">
+                        Recovery period ended
+                      </span>
+                    }
+                  }
+                }
+              </div>
+            </details>
+          </article>
+        }
+      </div>
+    } @else if (!loading() && !itemsError()) {
+      <div class="gallery-grid">
+        @for (item of items(); track item.id) {
+          <article class="item-card">
+            @if (itemImageUrl(item); as imageUrl) {
+              @if (section() === 'deleted' || item.display_image?.source !== 'personal') {
+                <div class="card-photo">
+                  <img
+                    [src]="imageUrl"
+                    [alt]="item.display_image?.alt_text || item.name"
+                    (error)="recoverItemImage(item)"
+                  />
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="card-photo"
+                  (click)="openCardPhoto(item)"
+                  aria-label="Open photo full screen"
+                  i18n-aria-label="@@openPhotoFullscreen"
+                >
+                  <img
+                    [src]="imageUrl"
+                    [alt]="item.display_image?.alt_text || item.name"
+                    (error)="recoverItemImage(item)"
+                  />
+                </button>
+              }
+            } @else {
+              <div
+                class="photo-placeholder no-photo-placeholder"
+                [attr.role]="itemImageUnavailable(item) ? 'group' : 'img'"
+                [attr.aria-label]="itemImageLabel(item)"
+              >
+                <span class="no-photo-icon" aria-hidden="true"></span>
+                <span>{{ itemImageLabel(item) }}</span>
+                @if (itemImageUnavailable(item)) {
+                  <button type="button" (click)="retryItemImage(item)" i18n="@@retry">Retry</button>
+                }
+              </div>
+            }
+            <div class="card-content">
+              @if (itemImageUrl(item) && itemImageAttribution(item); as attribution) {
+                <small class="owner-image-attribution">{{ attribution }}</small>
+              }
+              <div class="card-heading">
+                <h2>
+                  @if (section() === 'deleted') {
+                    <span class="card-title" [title]="item.name">{{ item.name }}</span>
+                  } @else {
+                    <a
+                      class="card-title"
+                      [routerLink]="workspace.link('/items', item.id)"
+                      [queryParams]="itemReturnQuery(true)"
+                      [attr.data-collection-item-link]="item.id"
+                      [title]="item.name"
+                      (click)="rememberItemReturn(item.id)"
+                      >{{ item.name }}</a
+                    >
+                  }
+                </h2>
+                <details class="card-actions row-actions">
+                  <summary [attr.aria-label]="moreItemActionsLabel(item.name)">•••</summary>
+                  <div>
+                    @if (section() === 'collection' || section() === 'duplicate') {
+                      @if (!workspace.demo) {
+                        <button type="button" (click)="move(item)">{{ moveLabel() }}</button>
+                      }
+                      <button type="button" (click)="openRemove(item)" i18n="@@removeItemAction">
+                        Remove
+                      </button>
+                    } @else if (section() === 'former') {
+                      <button type="button" (click)="archive(item)" i18n="@@archiveAction">
+                        Archive
+                      </button>
+                    } @else if (section() === 'archive') {
+                      <button type="button" (click)="unarchive(item)" i18n="@@unarchiveListAction">
+                        Unarchive
+                      </button>
+                      <button
+                        class="danger"
+                        type="button"
+                        (click)="softDelete(item)"
+                        i18n="@@delete"
+                      >
+                        Delete
+                      </button>
+                    } @else {
+                      @if (recoveryAvailable(item)) {
+                        <button type="button" (click)="restore(item)" i18n="@@restore">
+                          Restore
+                        </button>
+                      } @else {
+                        <span class="expired-recovery" i18n="@@itemRecoveryExpiredShort">
+                          Recovery period ended
+                        </span>
+                      }
+                    }
+                  </div>
+                </details>
+              </div>
+              @if (item.model_manufacturer || item.model_number) {
+                <p class="card-identity">
+                  {{ item.model_manufacturer
+                  }}{{ item.model_manufacturer && item.model_number ? ' · ' : ''
+                  }}{{ item.model_number }}
+                </p>
+              }
+              @if (!selectedId() && item.collection_name) {
+                <p class="collection-context">{{ item.collection_name }}</p>
+              }
+              @if (section() === 'deleted') {
+                <p class="collection-context">
+                  {{ deletedKindLabel(item) }} · {{ recoveryDeadline(item) }}
+                </p>
+              }
+              <div class="card-metadata">
+                @if (item.scale) {
+                  <span class="metadata-pill">{{ item.scale }}</span>
+                }
+                @if (item.production_date) {
+                  <span>{{ productionLabel(item) }}</span>
+                }
+                @if (item.colour || item.colour_hex) {
+                  <span class="colour-value">
+                    <span
+                      class="colour-swatch"
+                      [style.background-color]="colourStyle(item.colour, item.colour_hex)"
+                      aria-hidden="true"
+                    ></span>
+                    @if (item.colour) {
+                      {{ item.colour }}
+                    } @else {
+                      <span i18n="@@customColourShade">Custom shade</span>
+                    }
+                  </span>
+                }
+                @if (section() === 'former' || section() === 'archive') {
+                  <span class="lifecycle">{{ lifecycleLabel(item.lifecycle_status) }}</span>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    @if (total() > 24) {
+      <nav class="pagination" aria-label="Pagination" i18n-aria-label="@@pagination">
+        <button type="button" (click)="previous()" [disabled]="page() === 1" i18n="@@previous">
+          Previous
+        </button>
+        <span>{{ page() }}</span>
+        <button type="button" (click)="next()" [disabled]="page() * 24 >= total()" i18n="@@next">
+          Next
+        </button>
+      </nav>
+    }
+  </section>
+
+  @if (photoViewerOpen()) {
+    <app-photo-viewer
+      [images]="photoViewerImages()"
+      [initialId]="photoViewerMediaId()"
+      (imageRefreshRequested)="refreshCardViewerImage($event)"
+      (closed)="closeCardPhotoViewer()"
+    />
+  }
+</section>
+
+<ng-template #otherAddOptions>
+  <a
+    class="secondary"
+    [routerLink]="workspace.path('/catalogue')"
+    [queryParams]="selectedId() ? { addToCollection: selectedId() } : {}"
+    i18n="@@collectionChooseFromCatalogue"
+  >
+    Choose from Catalogue
+  </a>
+  @if (!workspace.demo) {
+    <a
+      class="secondary"
+      routerLink="/transfers"
+      [queryParams]="selectedId() ? { collectionId: selectedId() } : {}"
+      i18n="@@collectionImportList"
+    >
+      Import a list
+    </a>
+  }
+</ng-template>
+
+@if (showQuickAdd()) {
+  <button
+    class="scrim"
+    type="button"
+    (click)="closeQuickAdd()"
+    aria-label="Close"
+    i18n-aria-label="@@close"
+  ></button>
+  <aside
+    appDialogFocus
+    class="quick-add"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="quick-title"
+    [attr.aria-busy]="quickAddPending()"
+  >
+    <button
+      class="close"
+      type="button"
+      (click)="closeQuickAdd()"
+      [disabled]="quickAddPending()"
+      aria-label="Close"
+      i18n-aria-label="@@close"
+    >
+      ×
+    </button>
+    <p class="eyebrow" i18n="@@quickEyebrow">Quick Add</p>
+    <h2 id="quick-title" i18n="@@quickTitle">Add an item</h2>
+    <p i18n="@@quickHelp">Only the collection and item name are required.</p>
+    @if (quickAddCatalogueId()) {
+      <p class="notice" role="status" i18n="@@quickAddCatalogueLinked">
+        This item will stay linked to the selected Catalogue record.
+      </p>
+    }
+    @if (quickAddError()) {
+      <p class="alert" role="alert">{{ quickAddError() }}</p>
+    }
+    <form class="stack-form" (ngSubmit)="createItem()">
+      <label for="quick-collection" i18n="@@targetCollection">Target collection</label>
+      <select
+        id="quick-collection"
+        name="quickCollection"
+        [ngModel]="quickAddTargetId()"
+        (ngModelChange)="quickAddTargetId.set($event)"
+        [disabled]="quickAddPending() || collectionsLoading()"
+      >
+        @for (collection of activeCollections(); track collection.id) {
+          <option [value]="collection.id">{{ collection.name }}</option>
+        }
+      </select>
+      <label for="quick-name" i18n="@@quickItemName">Item name</label>
+      <input
+        data-dialog-initial-focus
+        id="quick-name"
+        name="quickName"
+        [(ngModel)]="newItemName"
+        maxlength="240"
+        required
+        [disabled]="quickAddPending()"
+        [attr.aria-invalid]="quickAddError() ? 'true' : null"
+      />
+      <button
+        class="primary"
+        type="submit"
+        [disabled]="
+          !newItemName.trim() ||
+          quickAddPending() ||
+          collectionsLoading() ||
+          !activeCollections().length ||
+          !!selected()?.archived_at
+        "
+      >
+        @if (quickAddPending()) {
+          <span i18n="@@savingItemStatus">Saving item…</span>
+        } @else {
+          <span i18n="@@saveAction">Save</span>
+        }
+      </button>
+    </form>
+  </aside>
+}

@@ -1,0 +1,382 @@
+:host {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.community-page {
+  width: min(100%, 68rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.community-heading {
+  max-width: 48rem;
+  margin-bottom: 1.5rem;
+}
+
+.community-heading h1,
+.community-heading p,
+.composer h2,
+.composer p,
+.posts-section h2 {
+  margin: 0;
+}
+
+.community-heading h1 {
+  margin-block: 0.15rem 0.35rem;
+  font-family: var(--smc-font-display);
+  font-size: clamp(2.25rem, 6vw, 4rem);
+}
+
+.composer {
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.composer > summary {
+  align-items: center;
+  color: var(--smc-text);
+  display: flex;
+  font-family: var(--smc-font-display);
+  font-size: clamp(1.15rem, 2.5vw, 1.45rem);
+  min-height: 2.75rem;
+}
+
+.composer[open] > summary {
+  border-bottom: 1px solid var(--smc-border);
+  margin-bottom: 1rem;
+  padding-bottom: 0.75rem;
+}
+
+.composer-content {
+  min-width: 0;
+}
+
+.composer-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.composer-heading h2 {
+  font-family: var(--smc-font-display);
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+
+.composer label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--smc-muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.body-field {
+  margin-block: 1rem;
+}
+
+textarea,
+input,
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--smc-border);
+  border-radius: 0.55rem;
+  background: var(--smc-surface);
+  color: var(--smc-text);
+  font: inherit;
+}
+
+textarea {
+  min-height: 6rem;
+  padding: 0.85rem;
+  resize: vertical;
+}
+
+input,
+select {
+  padding: 0.55rem 0.7rem;
+}
+
+textarea:focus-visible,
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--smc-accent) 42%, transparent);
+  outline-offset: 2px;
+}
+
+.attachment-panel {
+  border-block: 1px solid var(--smc-border);
+  padding-block: 0.8rem;
+}
+
+.attachment-panel summary {
+  min-height: 2.75rem;
+  color: var(--smc-accent-strong);
+  font-weight: 760;
+  cursor: pointer;
+}
+
+.attachment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding-top: 0.75rem;
+}
+
+.inline-control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.search-results,
+.selected-links,
+.post-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-results {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.search-results button {
+  display: grid;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: var(--smc-surface-subtle);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-results span {
+  color: var(--smc-muted);
+  font-size: 0.82rem;
+}
+
+.selected-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+}
+
+.selected-links li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-height: 2.4rem;
+  padding-left: 0.65rem;
+  border-radius: 999px;
+  background: var(--smc-accent-soft);
+}
+
+.selected-links span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-links button {
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.file-action {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--smc-border);
+  border-radius: 0.55rem;
+  color: var(--smc-text) !important;
+  cursor: pointer;
+}
+
+.file-action input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.file-count {
+  color: var(--smc-muted);
+}
+
+.composer-actions .primary-action {
+  margin-left: auto;
+}
+
+.posts-section {
+  margin-top: 2rem;
+}
+
+.saved-section {
+  padding: 1rem;
+}
+
+.saved-destination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.saved-destination h2,
+.saved-destination p {
+  margin: 0.25rem 0;
+}
+
+@media (max-width: 38rem) {
+  .saved-destination {
+    display: grid;
+  }
+}
+
+.posts-section > h2 {
+  margin-bottom: 0.9rem;
+  font-family: var(--smc-font-display);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.feed-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.feed-heading h2,
+.feed-heading p,
+.quiet-state h3,
+.quiet-state p {
+  margin: 0;
+}
+
+.feed-heading h2 {
+  font-family: var(--smc-font-display);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.feed-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--smc-border);
+  border-radius: 999px;
+  background: var(--smc-surface-subtle);
+}
+
+.feed-tabs button {
+  min-height: 2.75rem;
+  padding: 0.45rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--smc-muted);
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.feed-tabs button.active {
+  background: var(--smc-primary);
+  color: var(--smc-text-inverse);
+}
+
+.quiet-state {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+}
+
+.post-list {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.post-list > li {
+  min-width: 0;
+}
+
+.state-card,
+.quiet-state {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.profile-gate {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ov-space-3);
+  justify-content: space-between;
+  padding: var(--ov-space-4);
+  text-align: start;
+}
+
+.profile-gate :is(h2, p) {
+  margin: 0;
+}
+
+.load-more {
+  display: block;
+  margin: 1.25rem auto 0;
+}
+
+@media (max-width: 42rem) {
+  .composer-heading,
+  .composer-actions,
+  .feed-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .feed-tabs {
+    align-self: flex-start;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  .feed-tabs button {
+    min-width: 0;
+    padding-inline: 0.65rem;
+  }
+
+  .attachment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .composer-actions .primary-action {
+    margin-left: 0;
+  }
+}

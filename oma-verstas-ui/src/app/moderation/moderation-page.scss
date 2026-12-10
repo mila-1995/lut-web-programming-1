@@ -1,0 +1,318 @@
+@use '../data-workspace' as data;
+
+:host {
+  display: block;
+}
+
+.moderation-page {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+header > p {
+  max-width: 52rem;
+}
+
+.queue-tabs,
+.target-tabs,
+.resolution-actions,
+.detail-heading,
+.report-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.detail-heading,
+.report-card-heading {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.queue-tabs button,
+.target-tabs button,
+button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+}
+
+.queue-tabs button.active {
+  border-color: var(--smc-success);
+  background: var(--smc-success-surface);
+  font-weight: 700;
+}
+
+.report-list {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.report-card,
+.report-detail,
+.state-card {
+  border: 1px solid var(--line, #d8ddd7);
+  border-radius: 0.8rem;
+  background: var(--surface, #fff);
+}
+
+.report-card,
+.report-detail,
+.state-card {
+  padding: 1.15rem;
+}
+
+.report-detail {
+  display: grid;
+  gap: 1rem;
+  scroll-margin-top: 1rem;
+}
+
+.reason,
+.evidence-preview {
+  margin: 0;
+}
+
+.source-label {
+  margin: 0 0 0.25rem;
+  color: var(--muted-text, #5f665f);
+  font-size: 0.85rem;
+}
+
+.reason {
+  font-weight: 700;
+}
+
+.meta,
+.current-state,
+.hint {
+  color: var(--muted-text, #5f665f);
+}
+
+.evidence-preview,
+.plain-text-block p,
+.resolution-summary p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.evidence-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.status {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.status.open {
+  color: var(--smc-warning);
+}
+
+.status.resolved {
+  color: var(--smc-success);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.facts div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.facts dt {
+  color: var(--muted-text, #5f665f);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.plain-text-block,
+.resolution-summary,
+.resolution-form,
+.restriction-form {
+  padding: 1rem;
+  border: 1px solid var(--line, #d8ddd7);
+  border-radius: 0.65rem;
+}
+
+.plain-text-block.evidence {
+  background: var(--smc-warning-surface);
+}
+
+.plain-text-block.current {
+  background: var(--smc-surface-subtle);
+}
+
+.resolution-form,
+.restriction-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.7rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+select {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: 0.45rem;
+  background: var(--surface, #fff);
+  font: inherit;
+}
+
+.danger {
+  border-color: var(--smc-danger-border);
+  color: var(--smc-danger);
+}
+
+.message {
+  padding: 0.8rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.message.error {
+  background: var(--smc-danger-surface);
+}
+
+.message.success {
+  background: var(--smc-success-surface);
+}
+
+.privacy-boundary {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 0.25rem solid var(--ov-info);
+  background: var(--ov-info-surface);
+  color: var(--smc-muted);
+}
+
+@media (max-width: 44rem) {
+  .moderation-page {
+    padding: 1rem;
+  }
+
+  .facts {
+    grid-template-columns: 1fr;
+  }
+
+  .resolution-actions button,
+  .report-card button {
+    width: 100%;
+  }
+}
+
+/* Phase 4: compact safety operations without exposing extra data. */
+.moderation-page {
+  @include data.page-shell(74rem);
+}
+
+.moderation-page > header {
+  @include data.page-header;
+}
+
+.queue-tabs {
+  @include data.toolbar;
+  align-items: center;
+}
+
+.queue-tabs button.active {
+  background: var(--smc-primary);
+  border-color: var(--smc-primary);
+  color: var(--smc-text-inverse);
+}
+
+.report-card,
+.report-detail,
+.state-card {
+  @include data.surface;
+}
+
+.report-card {
+  background: color-mix(in srgb, var(--smc-surface-subtle) 38%, var(--smc-surface));
+}
+
+.report-detail {
+  box-shadow: var(--smc-shadow);
+}
+
+.status.open {
+  @include data.status-chip(warning);
+}
+
+.status.resolved {
+  @include data.status-chip(success);
+}
+
+.plain-text-block,
+.resolution-summary,
+.resolution-form,
+.restriction-form {
+  border-color: var(--smc-border);
+  border-radius: var(--ov-radius-md);
+}
+
+.plain-text-block.evidence {
+  background: var(--ov-warning-surface);
+}
+
+.plain-text-block.current {
+  background: var(--smc-surface-subtle);
+}
+
+textarea,
+select {
+  @include data.control;
+}
+
+.message.error {
+  @include data.feedback(error);
+}
+
+.message.success {
+  @include data.feedback(success);
+}
+
+.evidence-media {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+.evidence-media img {
+  width: 100%;
+  max-height: 24rem;
+  border-radius: var(--ov-radius-md);
+  object-fit: contain;
+}
+
+@media (max-width: 44rem) {
+  .moderation-page {
+    padding: 0;
+  }
+}

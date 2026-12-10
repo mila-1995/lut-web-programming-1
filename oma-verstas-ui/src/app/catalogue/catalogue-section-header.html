@@ -1,0 +1,24 @@
+<header class="taxonomy-header" [class.compact]="compact()">
+  @if (logo()?.logo_url; as url) {
+    <span class="taxonomy-logo" aria-hidden="true">
+      <img [src]="url" alt="" decoding="async" />
+    </span>
+  }
+  <div class="taxonomy-header-copy">
+    <div class="taxonomy-eyebrow"><ng-content select="[eyebrow]" /></div>
+    <div class="taxonomy-title">
+      <h1>{{ title() }}</h1>
+    </div>
+    @if (description(); as text) {
+      <p class="taxonomy-description">{{ text }}</p>
+    }
+    @if (logo()?.logo_source_url; as source) {
+      <p class="logo-credit">
+        <a [href]="source" target="_blank" rel="noopener noreferrer">
+          {{ logo()?.logo_attribution || logoSourceLabel }}
+        </a>
+      </p>
+    }
+    <ng-content />
+  </div>
+</header>

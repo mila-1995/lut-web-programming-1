@@ -1,0 +1,775 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Subject, of } from 'rxjs';
+import { afterEach, vi } from 'vitest';
+
+import {
+  CatalogueLogoOperation,
+  CatalogueLogoLocaleScope,
+  CatalogueLogoService,
+  CatalogueLogoTarget,
+  CatalogueLogoTargetDetail,
+  CatalogueLogoTargetSearch,
+} from '../core/catalogue-logo.service';
+import { CatalogueLogoPage } from './catalogue-logo-page';
+
+const TARGET = {
+  kind: 'manufacturer' as const,
+  key: '11111111-1111-4111-8111-111111111111',
+  label: 'Example manufacturer',
+  parent_label: null,
+  editorial_state: 'published',
+};
+
+const TARGET_B = {
+  ...TARGET,
+  key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  label: 'Second manufacturer',
+};
+
+const TARGET_A2: CatalogueLogoTarget = {
+  ...TARGET,
+  key: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  label: 'Old Alpha result',
+};
+
+const OPERATION: CatalogueLogoOperation = {
+  id: '22222222-2222-4222-8222-222222222222',
+  operation_kind: 'activate',
+  locale_scope: 'default',
+  target_kind: TARGET.kind,
+  target_key: TARGET.key,
+  logo_id: '33333333-3333-4333-8333-333333333333',
+  expected_active_logo_id: null,
+  status: 'succeeded',
+  result_code: 'CATALOGUE_LOGO_ACTIVATED',
+  failure_code: null,
+  retryable: false,
+  reconciliation_required: false,
+  activated_at: '2026-10-28T10:00:00Z',
+  verified_at: '2026-10-28T10:00:01Z',
+  completed_at: '2026-10-28T10:00:01Z',
+  created_at: '2026-10-28T10:00:00Z',
+  updated_at: '2026-10-28T10:00:01Z',
+};
+
+const EMPTY_DETAIL: CatalogueLogoTargetDetail = {
+  target: TARGET,
+  locale_scope: 'default',
+  active: null,
+  history: [],
+  history_next_cursor: null,
+  latest_operation: null,
+};
+
+const ACTIVE_DETAIL: CatalogueLogoTargetDetail = {
+  ...EMPTY_DETAIL,
+  active: {
+    id: '44444444-4444-4444-8444-444444444444',
+    status: 'active',
+    locale_scope: 'default',
+    original_filename: 'current.png',
+    rights_basis: 'own_work',
+    public_attribution: 'OMA VERSTAS',
+    preview_state: 'available',
+    preview_url: 'https://storage.test/current.webp',
+    preview_expires_at: '2026-10-28T11:00:00Z',
+    created_at: '2026-10-28T10:00:00Z',
+    technical: {
+      logo_id: '44444444-4444-4444-8444-444444444444',
+      content_sha256: 'a'.repeat(64),
+      width: 900,
+      height: 600,
+    },
+  },
+};
+
+const DETAIL_B: CatalogueLogoTargetDetail = {
+  ...EMPTY_DETAIL,
+  target: TARGET_B,
+};
+
+interface PageHarness {
+  selectTarget(key: string): void;
+  changeLocaleScope(scope: CatalogueLogoLocaleScope): void;
+  loadMoreHistory(): Promise<void>;
+  localeScope: CatalogueLogoLocaleScope;
+  history: () => CatalogueLogoTargetDetail['history'];
+  historyNextCursor: () => string | null;
+  disableDialogOpen: () => boolean;
+  searchTargets(query: string): void;
+  loadMoreTargets(): Promise<void>;
+  chooseFile(event: Event): void;
+  chooseLogo(): void;
+  saveAndActivate(): Promise<void>;
+  resumeOperation(): Promise<void>;
+  startNewAttempt(): void;
+  invalidateReview(): void;
+  loadOperation(id: string): Promise<void>;
+  canSubmit(): boolean;
+  detail: () => CatalogueLogoTargetDetail | null;
+  operation: () => CatalogueLogoOperation | null;
+  editing: () => boolean;
+  newAttemptRequired: () => boolean;
+  busy: () => boolean;
+  error: () => string;
+  notice: () => string;
+  targets: () => CatalogueLogoTarget[];
+  targetNextCursor: () => string | null;
+  targetLoading: () => boolean;
+  targetKey: string;
+  targetKind: 'manufacturer' | 'series' | 'manufacturer_group';
+  selectedFile: File | null;
+  rightsBasis: string;
+  rightsConfirmed: boolean;
+  sourceUrl: string;
+  rightsHolder: string;
+  author: string;
+  usageContext: string;
+  legalNote: string;
+  publicAttribution: string;
+  sha256(file: File): Promise<string>;
+}
+
+describe('CatalogueLogoPage', () => {
+  let fixture: ComponentFixture<CatalogueLogoPage>;
+  let api: {
+    searchTargets: ReturnType<typeof vi.fn>;
+    getTarget: ReturnType<typeof vi.fn>;
+    getOperation: ReturnType<typeof vi.fn>;
+    createUploadIntent: ReturnType<typeof vi.fn>;
+    resumeUpload: ReturnType<typeof vi.fn>;
+    finalizeOperation: ReturnType<typeof vi.fn>;
+    retryVerification: ReturnType<typeof vi.fn>;
+    disable: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(async () => {
+    api = {
+      searchTargets: vi.fn(() => of({ items: [TARGET, TARGET_B], next_cursor: null, limit: 20 })),
+      getTarget: vi.fn(() => of(EMPTY_DETAIL)),
+      getOperation: vi.fn(() => of(OPERATION)),
+      createUploadIntent: vi.fn(() =>
+        of(uploadIntent({ ...OPERATION, status: 'awaiting_upload' })),
+      ),
+      resumeUpload: vi.fn(() =>
+        of({
+          ...uploadIntent({ ...OPERATION, status: 'awaiting_upload' }),
+          expected_content_sha256: '0'.repeat(64),
+        }),
+      ),
+      finalizeOperation: vi.fn(() => of(OPERATION)),
+      retryVerification: vi.fn(() => of(OPERATION)),
+      disable: vi.fn(() =>
+        of({
+          ...OPERATION,
+          operation_kind: 'disable',
+          logo_id: ACTIVE_DETAIL.active!.id,
+          expected_active_logo_id: ACTIVE_DETAIL.active!.id,
+          result_code: 'CATALOGUE_LOGO_DISABLED',
+        }),
+      ),
+    };
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:logo-preview'),
+    });
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true })),
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [CatalogueLogoPage],
+      providers: [provideRouter([]), { provide: CatalogueLogoService, useValue: api }],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CatalogueLogoPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  function page(): PageHarness {
+    return fixture.componentInstance as unknown as PageHarness;
+  }
+
+  async function selectTarget(detail: CatalogueLogoTargetDetail = EMPTY_DETAIL): Promise<void> {
+    api.getTarget.mockReturnValue(of(detail));
+    page().selectTarget(detail.target.key);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function selectFile(file: File): void {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function completeOwnWork(file = pngFile('new.png')): void {
+    selectFile(file);
+    const component = page();
+    component.rightsBasis = 'own_work';
+    component.author = 'Owner artist';
+    component.usageContext = 'Exact Catalogue navigation use.';
+    component.legalNote = 'Owner reviewed this exact local file.';
+    component.rightsConfirmed = true;
+    fixture.detectChanges();
+  }
+
+  it('keeps malformed local preview readable without a broken image or hiding rights', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    completeOwnWork();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector('.proposed-preview img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(root.querySelector('.proposed-preview img')).toBeNull();
+    expect(root.querySelector('.proposed-preview')?.textContent).toContain('Preview unavailable');
+    expect(root.querySelector('[name="logoRightsConfirmed"]')).not.toBeNull();
+    expect(root.textContent).toContain('Current logo');
+  });
+
+  it('shows a compact current state before opening the replacement editor', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('app-searchable-picker')).not.toBeNull();
+    expect(root.querySelector<HTMLImageElement>('.current-stage img')?.src).toContain(
+      'current.webp',
+    );
+    expect(root.textContent).toContain('Replace logo');
+    expect(root.querySelector('.logo-editor')).toBeNull();
+    expect(root.textContent).not.toContain('Refresh status');
+    expect(root.textContent).toContain('Category');
+    expect(root.textContent).toContain('Manufacturer');
+    expect(root.querySelector('.picker-selection:not(.sr-only)')).toBeNull();
+  });
+
+  it('uses a natural-height text fallback instead of an empty logo frame', async () => {
+    await selectTarget(EMPTY_DETAIL);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.current-stage')).toBeNull();
+    expect(root.querySelector('.no-logo-state')).not.toBeNull();
+    expect(root.textContent).toContain(
+      'No logo is active in this slot. The Catalogue can use the general logo or text name.',
+    );
+    expect(root.textContent).toContain('Add logo');
+  });
+
+  it('discards an obsolete load-more page after the query changes', async () => {
+    const oldLoadMore = new Subject<CatalogueLogoTargetSearch>();
+    api.searchTargets.mockImplementation(({ q, cursor }: { q: string; cursor?: string | null }) => {
+      if (cursor === 'alpha-next') return oldLoadMore;
+      if (q === 'Alpha') {
+        return of({ items: [TARGET], next_cursor: 'alpha-next', limit: 20 });
+      }
+      if (q === 'Beta') {
+        return of({ items: [TARGET_B], next_cursor: 'beta-next', limit: 20 });
+      }
+      return of({ items: [TARGET, TARGET_B], next_cursor: null, limit: 20 });
+    });
+
+    page().searchTargets('Alpha');
+    await vi.waitFor(() => expect(page().targetNextCursor()).toBe('alpha-next'));
+    const oldRequest = page().loadMoreTargets();
+    await vi.waitFor(() => expect(page().targetLoading()).toBe(true));
+
+    page().searchTargets('Beta');
+    await vi.waitFor(() => {
+      expect(
+        page()
+          .targets()
+          .map((target) => target.key),
+      ).toEqual([TARGET_B.key]);
+      expect(page().targetNextCursor()).toBe('beta-next');
+      expect(page().targetLoading()).toBe(false);
+    });
+
+    oldLoadMore.next({ items: [TARGET_A2], next_cursor: 'alpha-third', limit: 20 });
+    oldLoadMore.complete();
+    await oldRequest;
+
+    expect(
+      page()
+        .targets()
+        .map((target) => target.key),
+    ).toEqual([TARGET_B.key]);
+    expect(page().targetNextCursor()).toBe('beta-next');
+    expect(page().targetLoading()).toBe(false);
+    expect(page().error()).toBe('');
+  });
+
+  it('keeps legal confirmation explicit and shows only conditional statutory fields', async () => {
+    await selectTarget();
+    selectFile(pngFile('statutory.png'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const rights = root.querySelector<HTMLSelectElement>('[name="logoRights"]')!;
+    rights.value = 'statutory_exception';
+    rights.dispatchEvent(new Event('change', { bubbles: true }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page().editing()).toBe(true);
+    expect(page().selectedFile?.name).toBe('statutory.png');
+    expect(page().rightsBasis).toBe('statutory_exception');
+    expect(page().operation()).toBeNull();
+    expect(root.querySelector('[name="logoSource"]')).not.toBeNull();
+    expect(root.querySelector('[name="logoAuthor"]')).not.toBeNull();
+    expect(root.querySelector('[name="logoAttribution"]')).not.toBeNull();
+    expect(root.querySelector('[name="logoRightsHolder"]')).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('[name="logoRightsConfirmed"]')?.checked).toBe(
+      false,
+    );
+  });
+
+  it('uploads one immutable reviewed command through the primary action', async () => {
+    await selectTarget();
+    completeOwnWork();
+    expect(page().canSubmit()).toBe(true);
+
+    await page().saveAndActivate();
+    fixture.detectChanges();
+
+    const command = api.createUploadIntent.mock.calls[0][0];
+    expect(command.target_key).toBe(TARGET.key);
+    expect(command.expected_active_logo_id).toBeNull();
+    expect(command.rights_confirmed).toBe(true);
+    expect(command.expected_content_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Logo saved and activated',
+    );
+  });
+
+  it('clears an obsolete terminal success when a new edit or file starts', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    const noticeSignal = (
+      fixture.componentInstance as unknown as {
+        notice: { set(value: string): void };
+      }
+    ).notice;
+    noticeSignal.set('Logo activated');
+
+    page().chooseLogo();
+    expect(page().notice()).toBe('');
+
+    noticeSignal.set('Logo activated');
+    selectFile(pngFile('replacement.png'));
+    expect(page().notice()).toBe('');
+  });
+
+  it('ignores an obsolete target detail response that arrives last', async () => {
+    const first = new Subject<CatalogueLogoTargetDetail>();
+    const second = new Subject<CatalogueLogoTargetDetail>();
+    api.getTarget.mockImplementation((_kind: string, key: string) =>
+      key === TARGET.key ? first : second,
+    );
+
+    page().selectTarget(TARGET.key);
+    page().selectTarget(TARGET_B.key);
+    second.next(DETAIL_B);
+    second.complete();
+    await Promise.resolve();
+    first.next(EMPTY_DETAIL);
+    first.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page().targetKey).toBe(TARGET_B.key);
+    expect(page().detail()?.target.key).toBe(TARGET_B.key);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(TARGET_B.label);
+  });
+
+  it('captures target, file and rights before delayed hashing', async () => {
+    await selectTarget();
+    const originalFile = pngFile('reviewed.png');
+    completeOwnWork(originalFile);
+    let releaseHash!: (value: string) => void;
+    const delayedHash = new Promise<string>((resolve) => {
+      releaseHash = resolve;
+    });
+    vi.spyOn(page(), 'sha256').mockReturnValue(delayedHash);
+
+    const saving = page().saveAndActivate();
+    await vi.waitFor(() => expect(page().busy()).toBe(true));
+    page().targetKey = TARGET_B.key;
+    page().rightsBasis = 'generated';
+    page().selectedFile = pngFile('changed.png');
+    releaseHash('b'.repeat(64));
+    await saving;
+
+    expect(api.createUploadIntent.mock.calls[0][0]).toMatchObject({
+      target_kind: TARGET.kind,
+      target_key: TARGET.key,
+      filename: originalFile.name,
+      rights_basis: 'own_work',
+      author: 'Owner artist',
+    });
+  });
+
+  it('invalidates confirmation when the reviewed file, rights or target changes', async () => {
+    await selectTarget();
+    completeOwnWork();
+    expect(page().rightsConfirmed).toBe(true);
+
+    page().rightsBasis = 'generated';
+    page().invalidateReview();
+    expect(page().rightsConfirmed).toBe(false);
+    page().rightsConfirmed = true;
+    selectFile(pngFile('other.png'));
+    expect(page().rightsConfirmed).toBe(false);
+    page().rightsConfirmed = true;
+    page().selectTarget(TARGET_B.key);
+    expect(page().rightsConfirmed).toBe(false);
+  });
+
+  it('uses a new idempotency key only after an explicit stale new attempt', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    completeOwnWork(pngFile('same-file.png'));
+    const stale = {
+      ...OPERATION,
+      expected_active_logo_id: ACTIVE_DETAIL.active!.id,
+      status: 'stale' as const,
+      result_code: 'CATALOGUE_LOGO_ACTIVE_STALE',
+      failure_code: 'CATALOGUE_LOGO_ACTIVE_STALE',
+    };
+    api.finalizeOperation.mockReturnValueOnce(of(stale)).mockReturnValueOnce(of(OPERATION));
+
+    await page().saveAndActivate();
+    const firstKey = api.createUploadIntent.mock.calls[0][0].idempotency_key;
+    expect(page().newAttemptRequired()).toBe(true);
+    expect(page().selectedFile?.name).toBe('same-file.png');
+
+    page().startNewAttempt();
+    expect(page().rightsConfirmed).toBe(false);
+    page().rightsConfirmed = true;
+    await page().saveAndActivate();
+    const secondKey = api.createUploadIntent.mock.calls[1][0].idempotency_key;
+    expect(secondKey).not.toBe(firstKey);
+  });
+
+  it('resumes an interrupted exact upload without creating a new intent', async () => {
+    await selectTarget();
+    const file = pngFile('recover.png');
+    selectFile(file);
+    const checksum = await page().sha256(file);
+    const pending = { ...OPERATION, status: 'awaiting_upload' as const };
+    // Signals are callable objects; use the real setter exposed at runtime.
+    const operationSignal = (
+      fixture.componentInstance as unknown as {
+        operation: { set(value: CatalogueLogoOperation): void };
+      }
+    ).operation;
+    operationSignal.set(pending);
+    api.getOperation.mockReturnValue(of(pending));
+    api.resumeUpload.mockReturnValue(
+      of({ ...uploadIntent(pending), expected_content_sha256: checksum }),
+    );
+
+    await page().resumeOperation();
+
+    expect(api.resumeUpload).toHaveBeenCalledWith(OPERATION.id);
+    expect(api.createUploadIntent).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(api.finalizeOperation).toHaveBeenCalledOnce();
+  });
+
+  it('keeps repeated preview verification failure as a successful activation', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    const previewUnavailable = {
+      ...OPERATION,
+      status: 'succeeded_preview_unavailable' as const,
+      result_code: 'CATALOGUE_LOGO_ACTIVATED_PREVIEW_UNAVAILABLE',
+      failure_code: 'CATALOGUE_LOGO_PREVIEW_UNAVAILABLE',
+      retryable: true,
+    };
+    const operationSignal = (
+      fixture.componentInstance as unknown as {
+        operation: { set(value: CatalogueLogoOperation): void };
+      }
+    ).operation;
+    operationSignal.set(previewUnavailable);
+    api.getOperation.mockReturnValue(of(previewUnavailable));
+    api.retryVerification.mockReturnValue(of(previewUnavailable));
+
+    await page().resumeOperation();
+    await page().resumeOperation();
+
+    expect(api.retryVerification).toHaveBeenCalledTimes(2);
+    expect(api.finalizeOperation).not.toHaveBeenCalled();
+    expect(page().error()).toBe('');
+    expect(page().notice()).toContain('Logo activated');
+  });
+
+  it('disables only the exact active version after confirmation', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.disable-action')!.click();
+    fixture.detectChanges();
+    root
+      .querySelector<HTMLElement>('[role="dialog"]')!
+      .querySelector<HTMLButtonElement>('.danger')!
+      .click();
+    await vi.waitFor(() => expect(api.disable).toHaveBeenCalledOnce());
+
+    expect(api.disable.mock.calls[0][0]).toBe(ACTIVE_DETAIL.active!.id);
+  });
+
+  function scoped(
+    scope: CatalogueLogoLocaleScope,
+    detail = EMPTY_DETAIL,
+  ): CatalogueLogoTargetDetail {
+    return {
+      ...detail,
+      locale_scope: scope,
+      active: detail.active ? { ...detail.active, locale_scope: scope } : null,
+      history: detail.history.map((row) => ({ ...row, locale_scope: scope })),
+      latest_operation: detail.latest_operation
+        ? { ...detail.latest_operation, locale_scope: scope }
+        : null,
+    };
+  }
+
+  it('defaults to General and clears every reviewed slot when the language changes', async () => {
+    const oldHistory = {
+      ...ACTIVE_DETAIL.active!,
+      actor_label: 'Owner',
+      result_code: null,
+      failure_code: null,
+      disabled_at: null,
+    };
+    await selectTarget({
+      ...ACTIVE_DETAIL,
+      history: [oldHistory],
+      history_next_cursor: 'old-cursor',
+      latest_operation: { ...OPERATION, status: 'awaiting_upload' },
+    });
+    completeOwnWork();
+    const root = fixture.nativeElement as HTMLElement;
+    const scope = root.querySelector<HTMLSelectElement>('#logo-locale-scope')!;
+    expect(scope.value).toBe('default');
+    expect(root.textContent).toContain('General is the fallback');
+    const pending = new Subject<CatalogueLogoTargetDetail>();
+    api.getTarget.mockReturnValueOnce(pending);
+    scope.value = 'en';
+    scope.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(page().localeScope).toBe('en');
+    expect(page().detail()).toBeNull();
+    expect(page().history()).toEqual([]);
+    expect(page().historyNextCursor()).toBeNull();
+    expect(page().operation()).toBeNull();
+    expect(page().selectedFile).toBeNull();
+    expect(page().rightsConfirmed).toBe(false);
+    expect(page().editing()).toBe(false);
+    expect(page().disableDialogOpen()).toBe(false);
+    expect(api.getTarget).toHaveBeenLastCalledWith(TARGET.kind, TARGET.key, undefined, 'en');
+    pending.next(scoped('en'));
+    pending.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page().detail()?.locale_scope).toBe('en');
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+  });
+
+  it('ignores late old-language details even when the target UUID is unchanged', async () => {
+    const old = new Subject<CatalogueLogoTargetDetail>();
+    const current = new Subject<CatalogueLogoTargetDetail>();
+    api.getTarget.mockImplementation(
+      (_kind: string, _key: string, _cursor: unknown, scope: string) =>
+        scope === 'en' ? current : old,
+    );
+    page().selectTarget(TARGET.key);
+    page().changeLocaleScope('en');
+    current.next(scoped('en'));
+    current.complete();
+    old.next({ ...ACTIVE_DETAIL, latest_operation: OPERATION });
+    old.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(page().detail()?.locale_scope).toBe('en');
+    expect(page().detail()?.active).toBeNull();
+    expect(page().operation()).toBeNull();
+  });
+
+  it('activates only the reviewed English slot and locks language selection while saving', async () => {
+    await selectTarget(ACTIVE_DETAIL);
+    const english = scoped('en', ACTIVE_DETAIL);
+    english.active = { ...english.active!, id: '55555555-5555-4555-8555-555555555555' };
+    api.getTarget.mockReturnValue(of(english));
+    page().changeLocaleScope('en');
+    await fixture.whenStable();
+    const englishOperation = { ...OPERATION, locale_scope: 'en' as const };
+    api.createUploadIntent.mockReturnValue(
+      of(uploadIntent({ ...englishOperation, status: 'awaiting_upload' })),
+    );
+    api.finalizeOperation.mockReturnValue(of(englishOperation));
+    completeOwnWork();
+    expect(page().canSubmit()).toBe(true);
+    let release!: (value: string) => void;
+    vi.spyOn(page(), 'sha256').mockReturnValue(
+      new Promise<string>((resolve) => {
+        release = resolve;
+      }),
+    );
+    const saving = page().saveAndActivate();
+    fixture.detectChanges();
+    expect(page().busy()).toBe(true);
+    await vi.waitFor(() =>
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+          '#logo-locale-scope',
+        )!.disabled,
+      ).toBe(true),
+    );
+    page().changeLocaleScope('ru');
+    expect(page().localeScope).toBe('en');
+    release('c'.repeat(64));
+    await saving;
+    fixture.detectChanges();
+    expect(api.createUploadIntent.mock.calls[0][0]).toMatchObject({
+      locale_scope: 'en',
+      expected_active_logo_id: english.active.id,
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(page().operation()?.locale_scope).toBe('en');
+    expect(page().notice()).toContain('saved and activated');
+  });
+
+  it('refuses to recover or resume an operation from another language', async () => {
+    await selectTarget();
+    api.getTarget.mockReturnValue(of(scoped('en')));
+    page().changeLocaleScope('en');
+    await fixture.whenStable();
+    api.getOperation.mockReturnValue(of({ ...OPERATION, status: 'awaiting_upload' }));
+    await page().loadOperation(OPERATION.id);
+    expect(page().operation()).toBeNull();
+    expect(page().error()).toContain('another logo language');
+    (
+      fixture.componentInstance as unknown as {
+        operation: { set(value: CatalogueLogoOperation): void };
+      }
+    ).operation.set({ ...OPERATION, status: 'awaiting_upload' });
+    const count = api.getOperation.mock.calls.length;
+    await page().resumeOperation();
+    expect(api.getOperation).toHaveBeenCalledTimes(count);
+    expect(api.resumeUpload).not.toHaveBeenCalled();
+    expect(api.finalizeOperation).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('checks resumed upload response language before sending the saved file', async () => {
+    await selectTarget();
+    api.getTarget.mockReturnValue(of(scoped('en')));
+    page().changeLocaleScope('en');
+    await fixture.whenStable();
+    const pending = {
+      ...OPERATION,
+      locale_scope: 'en' as const,
+      status: 'awaiting_upload' as const,
+    };
+    (
+      fixture.componentInstance as unknown as {
+        operation: { set(value: CatalogueLogoOperation): void };
+      }
+    ).operation.set(pending);
+    selectFile(pngFile('same.png'));
+    api.getOperation.mockReturnValue(of(pending));
+    // Deliberately wrong default-language response for an English operation.
+    api.resumeUpload.mockReturnValue(
+      of({
+        ...uploadIntent({ ...OPERATION, status: 'awaiting_upload' }),
+        expected_content_sha256: '0'.repeat(64),
+      }),
+    );
+    await page().resumeOperation();
+    expect(page().error()).toContain('another logo language');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(api.finalizeOperation).not.toHaveBeenCalled();
+  });
+
+  it('keeps history cursors and disable commands inside the selected language', async () => {
+    const english = scoped('en', ACTIVE_DETAIL);
+    english.active = { ...english.active!, id: '55555555-5555-4555-8555-555555555555' };
+    english.history_next_cursor = 'english-cursor';
+    await selectTarget();
+    api.getTarget.mockReturnValue(of(english));
+    page().changeLocaleScope('en');
+    await fixture.whenStable();
+    api.getTarget.mockReturnValueOnce(of({ ...english, history_next_cursor: null }));
+    await page().loadMoreHistory();
+    expect(api.getTarget).toHaveBeenLastCalledWith(TARGET.kind, TARGET.key, 'english-cursor', 'en');
+    api.disable.mockReturnValue(
+      of({
+        ...OPERATION,
+        locale_scope: 'en',
+        operation_kind: 'disable',
+        logo_id: english.active.id,
+      }),
+    );
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.disable-action')!.click();
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('[role="dialog"] .danger')!.click();
+    await vi.waitFor(() => expect(api.disable).toHaveBeenCalledOnce());
+    expect(api.disable.mock.calls[0][0]).toBe(english.active.id);
+    expect(api.disable.mock.calls[0][0]).not.toBe(ACTIVE_DETAIL.active!.id);
+  });
+
+  it('rejects a saved operation that belongs to another selected target', async () => {
+    await selectTarget(DETAIL_B);
+    await page().loadOperation(OPERATION.id);
+
+    expect(page().operation()).toBeNull();
+    expect(page().error()).toContain('another Catalogue target');
+  });
+});
+
+function pngFile(name: string): File {
+  return new File([new Uint8Array([1, 2, 3, 4])], name, { type: 'image/png' });
+}
+
+function uploadIntent(operation: CatalogueLogoOperation) {
+  return {
+    logo: {
+      id: operation.logo_id,
+      target_kind: TARGET.kind,
+      target_key: TARGET.key,
+      locale_scope: operation.locale_scope,
+      status: 'awaiting_upload',
+      original_filename: 'new.png',
+      rights_basis: 'own_work',
+      source_url: null,
+      rights_holder: null,
+      author: 'Owner',
+      usage_context: 'Catalogue navigation context.',
+      legal_note: 'Owner reviewed exact local file.',
+      public_attribution: null,
+      created_at: '2026-10-28T10:00:00Z',
+    },
+    operation,
+    upload: {
+      url: 'https://storage.test/upload',
+      fields: { key: 'catalogue-logos/quarantine/exact' },
+      expires_at: '2026-10-28T11:00:00Z',
+      maximum_bytes: 20_000_000,
+    },
+  };
+}

@@ -1,0 +1,189 @@
+<article class="community-post ui-surface">
+  <header class="post-meta">
+    <div class="author-mark" aria-hidden="true">
+      {{ authorName(post()).charAt(0).toLocaleUpperCase() || '•' }}
+    </div>
+    <div class="author-copy">
+      @if (post().author.handle; as handle) {
+        <a
+          class="author"
+          [routerLink]="['/u', handle]"
+          [queryParams]="authorQueryParams()"
+          (click)="authorNavigation.emit()"
+          >{{ authorName(post()) }}</a
+        >
+        <span class="handle">@{{ handle }}</span>
+      } @else {
+        <span class="author">{{ authorName(post()) }}</span>
+      }
+      <p>
+        <time [attr.datetime]="post().created_at">{{ post().created_at | date: 'medium' }}</time>
+        <span aria-hidden="true"> · </span><span>{{ audienceLabel(post()) }}</span>
+        @if (post().edited_at) {
+          <span aria-hidden="true"> · </span><span i18n="@@communityEdited">Edited</span>
+        }
+      </p>
+    </div>
+    @if (recommendationMode() && !post().is_owner) {
+      <details class="recommendation-menu">
+        <summary
+          aria-label="Recommendation options"
+          i18n-aria-label="@@communityRecommendationOptions"
+        >
+          <span aria-hidden="true">•••</span>
+        </summary>
+        <div class="recommendation-menu-panel">
+          <button
+            type="button"
+            [disabled]="recommendationActionsPending()"
+            (click)="notInterestedRequested.emit()"
+          >
+            <span i18n="@@communityNotInterested">Not interested</span>
+          </button>
+          <button
+            type="button"
+            [disabled]="recommendationActionsPending()"
+            (click)="hideRequested.emit()"
+          >
+            <span i18n="@@communityHidePost">Hide post</span>
+          </button>
+          @if (post().author.handle) {
+            <button
+              type="button"
+              [disabled]="recommendationActionsPending()"
+              (click)="suppressAuthorRequested.emit()"
+            >
+              <span i18n="@@communitySuppressAuthor">Don’t recommend this collector</span>
+            </button>
+          }
+        </div>
+      </details>
+    }
+  </header>
+
+  <p class="post-body">{{ post().body }}</p>
+
+  @if (post().media.length) {
+    <div class="post-gallery" [class.single]="post().media.length === 1">
+      @for (media of post().media; track media.id) {
+        <figure>
+          @if (media.image; as image) {
+            <img [src]="image.url" [alt]="image.alt_text" />
+          } @else {
+            <div class="media-state" role="status">{{ mediaStateLabel(media.state) }}</div>
+          }
+        </figure>
+      }
+    </div>
+  }
+
+  @if (post().linked_objects.length) {
+    <ul
+      class="linked-objects"
+      aria-label="Linked collectibles"
+      i18n-aria-label="@@communityLinkedObjects"
+    >
+      @for (link of post().linked_objects; track $index) {
+        <li>
+          @if (link.state === 'available') {
+            <div class="linked-card">
+              @if (link.image; as image) {
+                <img [src]="image.url" [alt]="image.alt_text" />
+              }
+              <div>
+                <span class="object-kind">
+                  @switch (link.kind) {
+                    @case ('catalogue_item') {
+                      <span i18n="@@communityCatalogueObject">Catalogue</span>
+                    }
+                    @case ('collection_item') {
+                      <span i18n="@@communityCollectionItemObject">Collection item</span>
+                    }
+                    @case ('collection') {
+                      <span i18n="@@communityCollectionObject">Collection</span>
+                    }
+                  }
+                </span>
+                @if (link.route) {
+                  <a [routerLink]="link.route">{{ link.title }}</a>
+                } @else {
+                  <strong>{{ link.title }}</strong>
+                }
+                @if (link.subtitle) {
+                  <span class="subtitle">{{ link.subtitle }}</span>
+                }
+              </div>
+            </div>
+          } @else {
+            <p class="linked-unavailable" i18n="@@communityObjectUnavailable">
+              Linked collectible unavailable
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <footer>
+    <div
+      class="interaction-actions"
+      role="group"
+      aria-label="Post actions"
+      i18n-aria-label="@@communityPostActions"
+    >
+      @if (interactionsEnabled()) {
+        <button
+          type="button"
+          class="quiet-action"
+          [class.active]="post().viewer_reacted"
+          [attr.aria-pressed]="post().viewer_reacted"
+          (click)="reactionRequested.emit()"
+        >
+          <span aria-hidden="true">♡</span>
+          <span i18n="@@communityAppreciate">Appreciate</span>
+          <span class="count">{{ post().reaction_count }}</span>
+        </button>
+      } @else {
+        <span class="quiet-action static-action">
+          <span aria-hidden="true">♡</span>
+          <span class="sr-only" i18n="@@communityAppreciationCount">Appreciations</span>
+          <span class="count">{{ post().reaction_count }}</span>
+        </span>
+      }
+      <a
+        class="quiet-action"
+        [routerLink]="['/community/posts', post().id]"
+        [queryParams]="detailQueryParams()"
+        fragment="discussion"
+        (click)="detailNavigation.emit()"
+      >
+        <span i18n="@@communityDiscuss">Discuss</span>
+        <span class="count">{{ post().comment_count }}</span>
+      </a>
+      @if (interactionsEnabled()) {
+        <button
+          type="button"
+          class="quiet-action"
+          [class.active]="post().viewer_saved"
+          [attr.aria-pressed]="post().viewer_saved"
+          (click)="saveRequested.emit()"
+        >
+          <span i18n="@@communitySavePost">Save</span>
+        </button>
+      }
+      @if (interactionsEnabled() && !post().is_owner) {
+        <button type="button" class="quiet-action" (click)="reportRequested.emit()">
+          <span i18n="@@communityReportAction">Report</span>
+        </button>
+      }
+    </div>
+    <a
+      class="post-open-link"
+      [routerLink]="['/community/posts', post().id]"
+      [queryParams]="detailQueryParams()"
+      (click)="detailNavigation.emit()"
+      i18n="@@communityOpenPost"
+      >Open post</a
+    >
+  </footer>
+</article>

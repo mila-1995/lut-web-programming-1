@@ -1,0 +1,232 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, of, Subject } from 'rxjs';
+import { vi } from 'vitest';
+
+import { CatalogueService } from '../core/catalogue.service';
+import { AuthService } from '../core/auth.service';
+import { CollectionService } from '../core/collection.service';
+import { CatalogueManufacturerPage } from './manufacturer-page';
+
+const manufacturer = {
+  id: 'maker-a',
+  name: 'DeAgostini',
+  logo_url: '/catalogue-logos/deagostini.webp',
+  created_at: '',
+  updated_at: '',
+};
+const series = {
+  id: 'series-a',
+  manufacturer_id: 'maker-a',
+  name: 'Autolegends USSR',
+  item_count: 310,
+  created_at: '',
+  updated_at: '',
+};
+const expandedSeries = [
+  ['best', 'Автолегенды СССР — Лучшее'],
+  ['sport', 'Автолегенды СССР. Спецвыпуск «Спорт»'],
+  ['militia', 'Автолегенды СССР — Милиция СССР'],
+  ['socstran', 'Автолегенды СССР и Соцстран'],
+  ['specials', 'Автолегенды СССР. Спецвыпуски'],
+  ['uaz', 'Автолегенды СССР. УАЗ на службе'],
+].map(([id, name], index) => ({
+  ...series,
+  id: `series-${id}`,
+  name,
+  display_name: name,
+  item_count: [148, 9, 11, 133, 4, 8][index],
+  logo_url: `https://media.example.test/${id}.webp`,
+}));
+
+describe('CatalogueManufacturerPage', () => {
+  let fixture: ComponentFixture<CatalogueManufacturerPage>;
+  let listItems: ReturnType<typeof vi.fn>;
+
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+  beforeEach(async () => {
+    query = new BehaviorSubject(convertToParamMap({ page: '4' }));
+    listItems = vi.fn(() => of({ items: [], page: 4, page_size: 12, total: 310 }));
+    await TestBed.configureTestingModule({
+      imports: [CatalogueManufacturerPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            user: signal({ id: 'viewer' }),
+            ensureInitialized: () => of({ id: 'viewer' }),
+          },
+        },
+        {
+          provide: CollectionService,
+          useValue: { addWishlistCatalogueItem: vi.fn(), removeWishlistCatalogueItem: vi.fn() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: new BehaviorSubject(convertToParamMap({ manufacturerId: 'maker-a' })),
+            queryParamMap: query,
+          },
+        },
+        {
+          provide: CatalogueService,
+          useValue: {
+            getManufacturer: () =>
+              of({ manufacturer, series: [series, ...expandedSeries], item_count: 641 }),
+            listItems,
+            errorMessage: () => 'Unavailable',
+          },
+        },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CatalogueManufacturerPage);
+    fixture.detectChanges();
+  });
+
+  it('does not silently truncate a large manufacturer page', () => {
+    expect(listItems).toHaveBeenCalledWith({
+      manufacturerId: 'maker-a',
+      q: '',
+      sort: 'catalogue',
+      page: 4,
+      pageSize: 12,
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-catalogue-section-header h1')?.textContent).toBe('DeAgostini');
+    expect(root.querySelector('.taxonomy-logo img')?.getAttribute('src')).toBe(
+      manufacturer.logo_url,
+    );
+    expect(root.textContent).toContain('Page 4 of 26');
+    expect(root.textContent).toContain('In the Catalogue: 310 models');
+  });
+
+  it('refreshes a late card image with the displayed manufacturer filters and page', () => {
+    const record = {
+      id: 'record-a',
+      name: 'Model A',
+      manufacturer,
+      series,
+      primary_image: { url: '/manufacturer-stale.webp', alt_text: 'Model A' },
+    };
+    const page = { items: [record], page: 4, page_size: 12, total: 310 };
+    listItems.mockReturnValueOnce(of(page)).mockReturnValueOnce(
+      of({
+        ...page,
+        items: [{ ...record, primary_image: { ...record.primary_image, url: '/maker-new.webp' } }],
+      }),
+    );
+    query.next(convertToParamMap({ q: 'published model', sort: 'title', page: '4' }));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector('.item-grid img[loading="lazy"]')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(listItems).toHaveBeenLastCalledWith({
+      manufacturerId: 'maker-a',
+      q: 'published model',
+      sort: 'title',
+      page: 4,
+      pageSize: 12,
+    });
+    expect(root.querySelector('.item-grid img[loading="lazy"]')?.getAttribute('src')).toBe(
+      '/maker-new.webp',
+    );
+    expect(root.textContent).toContain('Page 4 of 26');
+  });
+
+  it('renders all six expanded series with managed logos and exact counts', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const cards = [...element.querySelectorAll<HTMLAnchorElement>('.taxonomy-cards a')];
+    expect(cards).toHaveLength(7);
+    for (const expected of expandedSeries) {
+      const card = cards.find((value) => value.textContent?.includes(expected.name));
+      expect(card).toBeDefined();
+      expect(card?.querySelector('img')?.src).toBe(expected.logo_url);
+      expect(card?.textContent).toContain(String(expected.item_count));
+    }
+  });
+  it('paginates all series without truncating later catalogues', () => {
+    const api = TestBed.inject(CatalogueService);
+    api.getManufacturer = vi.fn(() =>
+      of({
+        manufacturer,
+        item_count: 20,
+        series: Array.from({ length: 20 }, (_, index) => ({
+          ...series,
+          id: `page-series-${index}`,
+          name: `Series ${index}`,
+        })),
+      }),
+    );
+    query.next(convertToParamMap({ seriesPage: '2' }));
+    fixture.detectChanges();
+    const cards = [
+      ...fixture.nativeElement.querySelectorAll('.taxonomy-cards a'),
+    ] as HTMLAnchorElement[];
+    expect(cards).toHaveLength(8);
+    expect(cards[0].getAttribute('href')).toBe('/catalogue/series/page-series-12');
+    expect(cards[7].getAttribute('href')).toBe('/catalogue/series/page-series-19');
+  });
+  it('waits for the new series cards to render before moving focus, and leaves history navigation alone', async () => {
+    const detail = {
+      manufacturer,
+      item_count: 20,
+      series: Array.from({ length: 20 }, (_, index) => ({
+        ...series,
+        id: `page-series-${index}`,
+        name: `Series ${index}`,
+      })),
+    };
+    TestBed.inject(CatalogueService).getManufacturer = vi.fn(() => of(detail));
+    query.next(convertToParamMap({ seriesPage: '1' }));
+    fixture.detectChanges();
+    const pending = new Subject<{
+      items: never[];
+      page: number;
+      page_size: number;
+      total: number;
+    }>();
+    listItems.mockReturnValueOnce(pending.asObservable());
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scroll,
+    });
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('.maker-series button[aria-label="Next"]')!.click();
+      fixture.detectChanges();
+      expect(scroll).not.toHaveBeenCalled();
+      query.next(convertToParamMap({ seriesPage: '2' }));
+      fixture.detectChanges();
+      expect(root.querySelector('#maker-series-title')).toBeNull();
+      expect(scroll).not.toHaveBeenCalled();
+      pending.next({ items: [], page: 1, page_size: 12, total: 20 });
+      pending.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(root.querySelector('.taxonomy-cards a')?.getAttribute('href')).toBe(
+        '/catalogue/series/page-series-12',
+      );
+      expect(document.activeElement).toBe(root.querySelector('#maker-series-title'));
+      expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start', behavior: 'auto' });
+      query.next(convertToParamMap({ seriesPage: '1' }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(scroll).toHaveBeenCalledTimes(1);
+    } finally {
+      focus.mockRestore();
+      if (originalScroll)
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScroll);
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  });
+});

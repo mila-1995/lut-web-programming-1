@@ -1,0 +1,10 @@
+<span
+  class="catalogue-media-placeholder"
+  [class.detail]="variant() === 'detail'"
+  role="img"
+  aria-label="No Catalogue image yet"
+  i18n-aria-label="@@catalogueMediaNotPublished"
+>
+  <img [src]="wordmark()" alt="" aria-hidden="true" />
+  <span class="placeholder-copy" i18n="@@catalogueMediaNotPublished">No Catalogue image yet</span>
+</span>

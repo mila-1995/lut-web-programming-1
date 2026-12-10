@@ -1,0 +1,377 @@
+@use '../data-workspace' as data;
+
+:host {
+  display: block;
+}
+
+.duplicate-page {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+header > p {
+  max-width: 52rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--muted-text, #5f665f);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line, #d8ddd7);
+  border-radius: 0.8rem;
+  background: var(--surface, #fff);
+}
+
+.record-pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.record-pickers > section {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--smc-border);
+  border-radius: var(--ov-radius-lg);
+  background: var(--smc-surface-subtle);
+}
+
+.record-pickers h3,
+.selected-record {
+  margin: 0;
+}
+
+.selected-record {
+  display: grid;
+  gap: 0.2rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--smc-border);
+}
+
+.technical-selection {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+}
+
+label,
+dl div {
+  display: grid;
+  gap: 0.4rem;
+}
+
+input:not([type='radio'], [type='checkbox']),
+select,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: 0.45rem;
+  font: inherit;
+}
+
+textarea {
+  min-height: 7rem;
+}
+
+button {
+  width: fit-content;
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.comparison article {
+  padding: 1rem;
+  border: 1px solid var(--line, #d8ddd7);
+  border-radius: 0.6rem;
+}
+
+.record-role {
+  width: fit-content;
+  margin: 0 0 0.6rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.record-role.keep {
+  background: var(--smc-success-surface);
+  color: var(--smc-success);
+}
+
+.record-role.merge {
+  background: var(--smc-warning-surface);
+  color: var(--smc-warning);
+}
+
+.record-image {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 0.9rem;
+  color: var(--smc-text-muted);
+  font-size: 0.85rem;
+}
+
+.record-image img,
+.image-placeholder {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--smc-border);
+  border-radius: var(--ov-radius-md);
+  background: var(--smc-surface-subtle);
+  object-fit: contain;
+}
+
+.image-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--smc-text-muted);
+}
+
+.comparison article.selected {
+  border-color: var(--smc-success);
+  box-shadow: 0 0 0 2px var(--smc-success-border);
+}
+
+.survivor-choice,
+.confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+dl div {
+  grid-template-columns: minmax(8rem, 0.45fr) 1fr;
+}
+
+dt {
+  color: var(--muted-text, #5f665f);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.media-consequences {
+  padding: 1rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: var(--ov-radius-lg);
+  background: var(--smc-surface-subtle);
+}
+
+.media-consequences h3 {
+  margin-top: 0;
+}
+
+.media-consequences ul {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.canonical,
+.moved-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.4rem;
+}
+
+.merge-confirm > p {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.technical-disclosure > summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+
+.technical-disclosure > h3,
+.technical-disclosure > dl {
+  margin-top: 1rem;
+}
+
+.ids code {
+  overflow-wrap: anywhere;
+}
+
+.result-links,
+.confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.result-links a {
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--smc-border-strong);
+  border-radius: var(--ov-radius-md);
+}
+
+.confirm-backdrop {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  padding: 1rem;
+  background: rgb(0 0 0 / 52%);
+  place-items: center;
+}
+
+.merge-confirm {
+  display: grid;
+  width: min(34rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  gap: 0.9rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--smc-border-strong);
+  border-radius: var(--ov-radius-lg);
+  background: var(--smc-surface);
+  box-shadow: var(--smc-shadow);
+}
+
+.merge-confirm h2,
+.merge-confirm p {
+  margin: 0;
+}
+
+.message,
+.conflicts {
+  padding: 0.8rem 1rem;
+  border-radius: 0.45rem;
+}
+
+.message.error,
+.conflicts {
+  background: var(--smc-danger-surface);
+}
+
+.message.success {
+  background: var(--smc-success-surface);
+}
+
+.hint {
+  color: var(--muted-text, #5f665f);
+}
+
+.danger {
+  border-color: var(--smc-danger-border);
+  color: var(--smc-danger);
+}
+
+@media (max-width: 44rem) {
+  .duplicate-page {
+    padding: 1rem;
+  }
+
+  .comparison,
+  .summary-grid,
+  .record-pickers,
+  .technical-selection {
+    grid-template-columns: 1fr;
+  }
+
+  .record-pickers button,
+  .confirm-actions button,
+  .result-links a {
+    width: 100%;
+  }
+}
+
+/* Phase 4: deliberate side-by-side identity comparison. */
+.duplicate-page {
+  @include data.page-shell(76rem);
+}
+
+.duplicate-page > header {
+  @include data.page-header;
+}
+
+.eyebrow {
+  @include data.eyebrow;
+}
+
+.panel {
+  @include data.surface;
+}
+
+input:not([type='radio'], [type='checkbox']),
+select,
+textarea {
+  @include data.control;
+}
+
+.comparison article {
+  background: color-mix(in srgb, var(--smc-surface-subtle) 45%, var(--smc-surface));
+  border-radius: var(--ov-radius-lg);
+  padding: clamp(1rem, 2vw, 1.35rem);
+}
+
+.comparison article.selected {
+  background: color-mix(in srgb, var(--ov-success-surface) 60%, var(--smc-surface));
+  border-color: var(--ov-success);
+  box-shadow: 0 0 0 0.18rem color-mix(in srgb, var(--ov-success) 18%, transparent);
+}
+
+.message.error,
+.conflicts {
+  @include data.feedback(error);
+}
+
+.message.success {
+  @include data.feedback(success);
+}
+
+.summary-grid div,
+.facts li {
+  border-bottom: 1px solid var(--smc-border);
+  padding-block: 0.45rem;
+}
+
+@media (max-width: 44rem) {
+  .duplicate-page {
+    padding: 0;
+  }
+
+  .panel > button {
+    width: 100%;
+  }
+}

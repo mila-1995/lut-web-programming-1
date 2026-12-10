@@ -1,0 +1,217 @@
+<section class="account-workspace">
+  @if (auth.user(); as user) {
+    <header class="ui-page-header">
+      <div>
+        <p class="eyebrow ui-eyebrow" i18n="@@accountEyebrow">Your account</p>
+        <h1 i18n="@@accountHeading">Account</h1>
+        <p i18n="@@accountTitle">You are securely signed in</p>
+      </div>
+    </header>
+    @if (error()) {
+      <p class="account-error" role="alert">{{ error() }}</p>
+    }
+    <div class="account-grid">
+      <section class="account-card ui-surface" aria-labelledby="profile-title">
+        <h2 id="profile-title" i18n="@@profileSection">Profile</h2>
+        <dl>
+          <div>
+            <dt i18n="@@accountEmail">Email</dt>
+            <dd>{{ user.email }}</dd>
+          </div>
+          <div>
+            <dt i18n="@@languageLabel">Language</dt>
+            <dd class="account-language">
+              <a
+                [href]="locale.url('en')"
+                lang="en"
+                hreflang="en"
+                [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+                (click)="changeLocale($event, 'en')"
+                >English</a
+              >
+              <span aria-hidden="true">/</span>
+              <a
+                [href]="locale.url('ru')"
+                lang="ru"
+                hreflang="ru"
+                [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+                (click)="changeLocale($event, 'ru')"
+                >Русский</a
+              >
+            </dd>
+          </div>
+          <div>
+            <dt i18n="@@currencyLabel">Preferred currency</dt>
+            <dd>{{ user.preferred_currency }}</dd>
+          </div>
+        </dl>
+      </section>
+      <section class="account-card ui-surface" aria-labelledby="collection-title">
+        <h2 id="collection-title" i18n="@@defaultCollectionLabel">Default collection</h2>
+        <strong class="collection-name">{{ collectionName() }}</strong>
+        <a class="secondary-link" routerLink="/collections" i18n="@@openCollections"
+          >Open your collections</a
+        >
+      </section>
+      <section class="account-card ui-surface" aria-labelledby="appearance-title">
+        <h2 id="appearance-title" i18n="@@themeAppearance">Appearance</h2>
+        <p i18n="@@themeAppearanceHelp">
+          Follow your device theme or choose a light or dark appearance for this browser.
+        </p>
+        <app-theme-selector />
+      </section>
+      <section class="account-card ui-surface" aria-labelledby="getting-started-title">
+        <h2 id="getting-started-title" i18n="@@gettingStartedHeading">Getting started</h2>
+        <p i18n="@@gettingStartedAccountHelp">
+          Revisit the short introduction to Collection, Catalogue and the capabilities currently
+          available to you.
+        </p>
+        <a class="secondary-link" routerLink="/getting-started" i18n="@@reopenOnboarding"
+          >Open introduction</a
+        >
+      </section>
+      <section class="account-card ui-surface" aria-labelledby="public-profile-title">
+        <h2 id="public-profile-title" i18n="@@publicProfileHeading">Public profile</h2>
+        <p i18n="@@accountPublicProfileHelp">
+          Create an optional public identity without exposing your account email or private
+          collection.
+        </p>
+        <a class="secondary-link" routerLink="/profile" i18n="@@managePublicProfile"
+          >Manage public profile</a
+        >
+      </section>
+      <section class="account-card ui-surface legal-acceptance-card" aria-labelledby="legal-title">
+        <h2 id="legal-title" i18n="@@accountLegalHeading">Terms and privacy</h2>
+        @if (legalLoading()) {
+          <p i18n="@@accountLegalLoading">Checking the current document versions…</p>
+        } @else if (
+          legalAcceptance()?.terms_accepted && legalAcceptance()?.privacy_policy_acknowledged
+        ) {
+          <p i18n="@@accountLegalCurrent">
+            You have accepted the current Terms and acknowledged the current Privacy Policy.
+          </p>
+          <p>
+            <a routerLink="/terms" i18n="@@termsLink">Terms of Use</a>
+            <span aria-hidden="true"> · </span>
+            <a routerLink="/privacy-policy" i18n="@@privacyPolicyLink">Privacy Policy</a>
+          </p>
+          @if (exchangeReturnItem) {
+            <button type="button" (click)="returnToExchange()" i18n="@@exchangeReturnToItem">
+              Return to item
+            </button>
+          }
+        } @else {
+          <p i18n="@@accountLegalRequired">
+            Review the current documents before using social features.
+          </p>
+          <label class="legal-choice">
+            <input type="checkbox" name="acceptTerms" [(ngModel)]="acceptTerms" />
+            <span i18n="@@accountAcceptTerms">
+              I accept the <a routerLink="/terms">Terms of Use</a> (version {{ termsVersion }}).
+            </span>
+          </label>
+          <label class="legal-choice">
+            <input type="checkbox" name="acknowledgePrivacy" [(ngModel)]="acknowledgePrivacy" />
+            <span i18n="@@accountAcknowledgePrivacy">
+              I have read the
+              <a routerLink="/privacy-policy">Personal Data Processing Policy</a> (version
+              {{ privacyPolicyVersion }}).
+            </span>
+          </label>
+          <p class="legal-basis-note" i18n="@@accountLegalBasisNote">
+            This acknowledgement is not consent to publish a profile. Public-profile consent is a
+            separate, optional control.
+          </p>
+          <button
+            class="primary-action"
+            type="button"
+            [disabled]="busy() || !acceptTerms || !acknowledgePrivacy"
+            (click)="acceptLegalDocuments()"
+            i18n="@@accountConfirmLegal"
+          >
+            Confirm current documents
+          </button>
+        }
+      </section>
+      <section class="account-card ui-surface security-card" aria-labelledby="security-title">
+        <h2 id="security-title" i18n="@@accountSecurity">Security</h2>
+        <p i18n="@@logoutAllHelp">
+          If a device is lost or unfamiliar, end every active session and sign in again.
+        </p>
+        <button
+          class="danger-action"
+          type="button"
+          [disabled]="busy()"
+          (click)="openLogoutAllConfirmation()"
+          i18n="@@logoutAllDevices"
+        >
+          Log out all devices
+        </button>
+      </section>
+      <section class="account-card ui-surface" aria-labelledby="account-data-title">
+        <h2 id="account-data-title" i18n="@@accountDataHeading">Your data and account</h2>
+        <p i18n="@@accountDataHelp">
+          You can request an account-data export, correction or account deletion through the
+          verified privacy contact. Account deletion has a 30-day recovery period before permanent
+          erasure begins.
+        </p>
+        <a class="secondary-link" routerLink="/contacts" i18n="@@accountDataContact">
+          Open privacy-request contacts
+        </a>
+      </section>
+    </div>
+  } @else {
+    <div class="account-card ui-surface">
+      <p i18n="@@sessionChecking">Checking your secure session…</p>
+      <a routerLink="/login" i18n="@@returnLogin">Return to sign in</a>
+    </div>
+  }
+
+  @if (logoutAllConfirmationOpen()) {
+    <div class="logout-dialog-backdrop" role="presentation" (mousedown)="cancelLogoutAll()">
+      <section
+        appDialogFocus
+        class="logout-dialog ui-surface"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="logout-all-dialog-title"
+        aria-describedby="logout-all-dialog-description"
+        [attr.aria-busy]="busy()"
+        (mousedown)="$event.stopPropagation()"
+      >
+        <h2 id="logout-all-dialog-title" i18n="@@logoutAllDialogTitle">Log out all devices?</h2>
+        <p id="logout-all-dialog-description" i18n="@@logoutAllDialogDescription">
+          This ends every active OMA VERSTAS session, including the one on this device. You will
+          need to sign in again on every device.
+        </p>
+        @if (logoutAllError()) {
+          <p class="logout-dialog-error" role="alert">{{ logoutAllError() }}</p>
+        }
+        <div class="logout-dialog-actions">
+          <button
+            class="secondary"
+            data-dialog-initial-focus
+            type="button"
+            [disabled]="busy()"
+            (click)="cancelLogoutAll()"
+            i18n="@@cancelAction"
+          >
+            Cancel
+          </button>
+          <button
+            class="danger"
+            type="button"
+            [attr.aria-disabled]="busy()"
+            (click)="logoutAll($event)"
+          >
+            @if (busy()) {
+              <span i18n="@@logoutAllPending">Logging out…</span>
+            } @else {
+              <span i18n="@@logoutAllDevices">Log out all devices</span>
+            }
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+</section>

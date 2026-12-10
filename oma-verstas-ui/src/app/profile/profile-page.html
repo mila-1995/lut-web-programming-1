@@ -1,0 +1,281 @@
+<section class="profile-workspace">
+  <header class="ui-page-header">
+    <div>
+      <p class="eyebrow ui-eyebrow" i18n="@@publicProfileEyebrow">Public identity</p>
+      <h1 i18n="@@publicProfileHeading">Public profile</h1>
+      <p i18n="@@publicProfileIntro">
+        Your account email and private information stay hidden. You choose models and photos for the
+        public showcase separately.
+      </p>
+    </div>
+    @if (profile()?.status === 'active') {
+      <a class="secondary-link" [routerLink]="['/u', profile()?.handle]" i18n="@@viewPublicProfile"
+        >View public profile</a
+      >
+    }
+  </header>
+
+  @if (error()) {
+    <p class="profile-message error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="profile-message success" role="status">{{ notice() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="ui-surface loading" i18n="@@ownerPublicProfileLoading">
+      Loading your public profile…
+    </p>
+  } @else {
+    <form class="profile-form ui-surface" (ngSubmit)="save()">
+      <div class="visibility-row">
+        <div>
+          <strong i18n="@@publicProfileVisibility">Profile visibility</strong>
+          <p>
+            @if (!profile()) {
+              <span i18n="@@publicProfileNotCreated">Not created — nothing is public.</span>
+            } @else if (profile()?.status === 'active') {
+              <span i18n="@@publicProfileActive">Active — visible to anyone with the link.</span>
+            } @else {
+              <span i18n="@@publicProfileInactive">Hidden — your handle remains reserved.</span>
+            }
+          </p>
+          <p i18n="@@publicProfileShareLinksIndependent">
+            Hiding your public profile does not revoke active share links. Manage them in Privacy &
+            sharing.
+          </p>
+        </div>
+        @if (profile()) {
+          <button
+            type="button"
+            class="secondary-action"
+            [disabled]="saving()"
+            (click)="setActive(profile()?.status !== 'active')"
+          >
+            @if (profile()?.status === 'active') {
+              <span i18n="@@hidePublicProfile">Hide profile</span>
+            } @else {
+              <span i18n="@@activatePublicProfile">Make profile visible</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (profile()) {
+        <section class="directory-preference" aria-labelledby="directory-preference-heading">
+          <div>
+            <h2 id="directory-preference-heading" i18n="@@collectorDirectoryPreferenceHeading">
+              Collector search
+            </h2>
+            <p i18n="@@collectorDirectoryPreferenceBody">
+              Let eligible collectors find this profile by its public handle or display name.
+              Turning this off does not hide an active profile from its direct link.
+            </p>
+            <a routerLink="/collectors" i18n="@@collectorDirectoryOpen">Open collector search</a>
+          </div>
+          <label class="directory-toggle">
+            <input
+              type="checkbox"
+              name="directoryDiscoverable"
+              [checked]="directoryDiscoverable()"
+              [disabled]="savingDirectory()"
+              (change)="setDirectoryDiscoverable($any($event.target))"
+            />
+            <span i18n="@@collectorDirectoryPreferenceLabel"
+              >Show my profile in collector search</span
+            >
+          </label>
+        </section>
+
+        <section class="message-preference" aria-labelledby="message-preference-heading">
+          <div class="message-preference-copy">
+            <h2 id="message-preference-heading" i18n="@@incomingMessagePolicyHeading">
+              New conversations
+            </h2>
+            <p i18n="@@incomingMessagePolicyBody">
+              Choose who may start a new ordinary conversation with you. Existing conversations
+              remain available, and live Exchange offers keep their own contact rules.
+            </p>
+            <a routerLink="/followers" i18n="@@incomingMessagePolicyFollowersLink"
+              >Manage followers</a
+            >
+          </div>
+          <fieldset class="message-policy-options">
+            <legend i18n="@@incomingMessagePolicyLegend">Who can start a new conversation?</legend>
+            <label>
+              <input
+                type="radio"
+                name="incomingMessagePolicy"
+                value="people_i_follow"
+                [checked]="incomingMessagePolicy() === 'people_i_follow'"
+                [disabled]="savingMessagePolicy()"
+                (change)="setIncomingMessagePolicy($any($event.target).value)"
+              />
+              <span i18n="@@incomingMessagePolicyPeopleIFollow">People I follow</span>
+            </label>
+            <small i18n="@@incomingMessagePolicyPeopleIFollowHelp">
+              The person can start a conversation when you currently follow them—not merely when
+              they follow you.
+            </small>
+            <label>
+              <input
+                type="radio"
+                name="incomingMessagePolicy"
+                value="any_active_profile"
+                [checked]="incomingMessagePolicy() === 'any_active_profile'"
+                [disabled]="savingMessagePolicy()"
+                (change)="setIncomingMessagePolicy($any($event.target).value)"
+              />
+              <span i18n="@@incomingMessagePolicyAnyActiveProfile"
+                >Anyone with an active profile</span
+              >
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="incomingMessagePolicy"
+                value="nobody"
+                [checked]="incomingMessagePolicy() === 'nobody'"
+                [disabled]="savingMessagePolicy()"
+                (change)="setIncomingMessagePolicy($any($event.target).value)"
+              />
+              <span i18n="@@incomingMessagePolicyNobody">Nobody</span>
+            </label>
+            <button
+              type="button"
+              class="secondary-action message-policy-save"
+              [disabled]="
+                savingMessagePolicy() ||
+                incomingMessagePolicy() === profile()?.incoming_message_policy
+              "
+              (click)="saveIncomingMessagePolicy()"
+              i18n="@@incomingMessagePolicySave"
+            >
+              Save conversation preference
+            </button>
+          </fieldset>
+        </section>
+      }
+
+      <div class="field-grid">
+        <label>
+          <span i18n="@@publicProfileHandle">Public handle</span>
+          <div class="handle-input">
+            <span aria-hidden="true">/u/</span
+            ><input
+              name="handle"
+              [(ngModel)]="handle"
+              [readOnly]="!!profile()"
+              required
+              minlength="3"
+              maxlength="32"
+              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              autocomplete="off"
+              aria-describedby="handle-help"
+            />
+          </div>
+          <small id="handle-help" i18n="@@publicProfileHandleHelp"
+            >3–32 lowercase letters, numbers, and single hyphens. It cannot be changed later.</small
+          >
+        </label>
+        <label>
+          <span i18n="@@publicProfileDisplayName">Display name</span>
+          <input name="displayName" [(ngModel)]="displayName" required maxlength="80" />
+        </label>
+        <label class="wide-field">
+          <span i18n="@@publicProfileBio">Short bio</span>
+          <textarea name="bio" [(ngModel)]="bio" maxlength="500" rows="4"></textarea>
+        </label>
+        <label>
+          <span i18n="@@publicProfileLocation">Location</span>
+          <input name="location" [(ngModel)]="location" maxlength="100" />
+          <small i18n="@@publicProfileLocationHelp"
+            >Use only the level of detail you want public.</small
+          >
+        </label>
+        <label>
+          <span i18n="@@publicProfileInterests">Collecting interests</span>
+          <textarea
+            name="interests"
+            [(ngModel)]="interestsText"
+            maxlength="810"
+            rows="4"
+          ></textarea>
+          <small i18n="@@publicProfileInterestsHelp">One interest per line, up to 10.</small>
+        </label>
+        <label class="wide-field">
+          <span i18n="@@publicProfileLinks">Public links</span>
+          <textarea name="links" [(ngModel)]="linksText" maxlength="1300" rows="4"></textarea>
+          <small i18n="@@publicProfileLinksHelp"
+            >One per line: Label | https://example.com. Up to 5 safe public links.</small
+          >
+        </label>
+      </div>
+      <fieldset class="publication-consent">
+        <legend i18n="@@publicProfileConsentLegend">Public dissemination consent</legend>
+        @if (profile()?.publication_consent_version) {
+          <p class="consent-status active" role="status" i18n="@@publicProfileConsentActive">
+            Current publication consent is active. The checked fields below are the fields currently
+            covered by it.
+          </p>
+        } @else {
+          <p class="consent-status" role="status" i18n="@@publicProfileConsentInactive">
+            No active publication consent. The public profile is not available.
+          </p>
+        }
+        <p i18n="@@publicProfileConsentIntro">
+          This is separate from the Terms. Select exactly the profile fields you want available to
+          an unlimited audience. Optional fields must be empty unless selected. You can revoke this
+          consent at any time; revocation hides the profile.
+        </p>
+        <div class="consent-field-grid">
+          @for (field of availableConsentFields; track field) {
+            <label class="consent-field">
+              <input
+                type="checkbox"
+                [checked]="consentFields.has(field)"
+                (change)="toggleConsentField(field, $any($event.target).checked)"
+              />
+              <span>{{ consentFieldLabel(field) }}</span>
+            </label>
+          }
+        </div>
+        <label class="consent-confirmation">
+          <input type="checkbox" name="consentConfirmed" [(ngModel)]="consentConfirmed" />
+          <span i18n="@@publicProfileConsentConfirm">
+            I voluntarily consent to publication of this exact field selection (version 2026-10-17).
+          </span>
+        </label>
+        @if (profile()?.publication_consent_version) {
+          <button
+            type="button"
+            class="secondary-action"
+            [disabled]="saving()"
+            (click)="revokePublicationConsent()"
+            i18n="@@publicProfileConsentRevoke"
+          >
+            Revoke publication consent and hide profile
+          </button>
+        }
+      </fieldset>
+      <div class="form-actions">
+        <button
+          type="button"
+          class="secondary-action"
+          [disabled]="saving()"
+          (click)="reset()"
+          i18n="@@cancelAction"
+        >
+          Cancel
+        </button>
+        <button type="submit" class="primary-action" [disabled]="saving()">
+          @if (profile()) {
+            <span i18n="@@savePublicProfile">Save profile</span>
+          } @else {
+            <span i18n="@@createPublicProfile">Create public profile</span>
+          }
+        </button>
+      </div>
+    </form>
+  }
+</section>

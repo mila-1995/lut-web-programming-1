@@ -1,0 +1,222 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AdminAuditEvent, AdminInvitation, AdminService, AdminUser } from '../core/admin.service';
+import { AuthService } from '../core/auth.service';
+import { AdminPage } from './admin-page';
+
+describe('AdminPage', () => {
+  let fixture: ComponentFixture<AdminPage>;
+  const owner: AdminUser = {
+    id: 'owner-id',
+    email: 'owner@example.com',
+    status: 'active',
+    email_verified_at: '2026-10-18T10:00:00Z',
+    is_owner_admin: true,
+    closed_alpha_participant: true,
+    is_catalogue_reviewer: true,
+    is_community_moderator: true,
+    created_at: '2026-10-18T09:00:00Z',
+    deleted_at: null,
+  };
+  const participant: AdminUser = {
+    ...owner,
+    id: 'participant-id',
+    email: 'participant@example.com',
+    is_owner_admin: false,
+    is_catalogue_reviewer: false,
+    is_community_moderator: false,
+  };
+  const admin = {
+    listUsers: vi.fn(() => of({ users: [owner, participant], page: 1, page_size: 25, total: 2 })),
+    listInvitations: vi.fn(() =>
+      of({ invitations: [] as AdminInvitation[], page: 1, page_size: 25, total: 0 }),
+    ),
+    listAudit: vi.fn((page = 1) =>
+      of({ events: [] as AdminAuditEvent[], page, page_size: 25, total: 0 }),
+    ),
+    updateRoles: vi.fn(() =>
+      of({
+        user_id: participant.id,
+        closed_alpha_participant: true,
+        is_catalogue_reviewer: true,
+        is_community_moderator: true,
+      }),
+    ),
+    updateStatus: vi.fn(() => of({ ...participant, status: 'disabled' as const })),
+    createInvitation: vi.fn(),
+    revokeInvitation: vi.fn(),
+    errorMessage: vi.fn(() => 'error'),
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await TestBed.configureTestingModule({
+      imports: [AdminPage],
+      providers: [
+        provideRouter([]),
+        { provide: AdminService, useValue: admin },
+        { provide: AuthService, useValue: { user: () => ({ id: owner.id }) } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AdminPage);
+    fixture.detectChanges();
+  });
+
+  it('renders protected owner state, delegated capabilities and queue links', () => {
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('owner@example.com');
+    expect(text).toContain('participant@example.com');
+    expect(text).toContain('Owner/Admin');
+    expect(text).toContain('Catalogue review');
+    expect(text).toContain('Community moderation');
+    const root = fixture.nativeElement as HTMLElement;
+    const ownerCard = root.querySelector<HTMLDetailsElement>('.user-card.owner');
+    expect(ownerCard?.open).toBe(false);
+    expect(ownerCard?.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+    expect(text).toContain('No invitations yet.');
+  });
+
+  it('saves the three delegated capabilities independently', () => {
+    const cards = fixture.nativeElement.querySelectorAll('.user-card');
+    const participantCard = cards[1] as HTMLElement;
+    participantCard.querySelector('summary')?.click();
+    fixture.detectChanges();
+    const checkboxes = participantCard.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    checkboxes.forEach((checkbox) => checkbox.click());
+    fixture.detectChanges();
+    participantCard.querySelector<HTMLButtonElement>('button')?.click();
+    expect(admin.updateRoles).toHaveBeenCalledWith(participant.id, {
+      closed_alpha_participant: false,
+      is_catalogue_reviewer: true,
+      is_community_moderator: true,
+    });
+  });
+
+  it('keeps audit and invitation detail collapsed and exposes every audit page on request', () => {
+    const event: AdminAuditEvent = {
+      id: 'event-uat',
+      action: 'owner_admin.invitation_revoked',
+      actor_user_id: null,
+      target_user_id: null,
+      resource_type: 'invitation',
+      resource_id: 'invitation-id',
+      metadata: { note: 'evidence' },
+      created_at: '2026-10-18T10:00:00Z',
+    };
+    const events = Array.from({ length: 4 }, (_, index) => ({ ...event, id: `event-${index}` }));
+    admin.listAudit
+      .mockReturnValueOnce(of({ events, page: 1, page_size: 25, total: 26 }))
+      .mockReturnValueOnce(of({ events: [event], page: 2, page_size: 25, total: 26 }))
+      .mockReturnValueOnce(of({ events, page: 1, page_size: 25, total: 26 }));
+    admin.listInvitations.mockReturnValueOnce(
+      of({
+        invitations: [
+          {
+            id: 'invitation-id',
+            state: 'active',
+            accepted_at: null,
+            accepted_user_id: null,
+            revoked_at: null,
+            created_at: event.created_at,
+            updated_at: event.created_at,
+          },
+        ],
+        page: 1,
+        page_size: 25,
+        total: 1,
+      }),
+    );
+    fixture.destroy();
+    fixture = TestBed.createComponent(AdminPage);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const button = (label: string) =>
+      Array.from(root.querySelectorAll('button')).find((row) => row.textContent?.trim() === label);
+    expect(root.querySelectorAll('.audit-list li')).toHaveLength(3);
+    expect(root.querySelector('.audit-list summary')?.textContent).toContain('Invitation revoked');
+    expect(root.querySelector('.audit-list summary')?.textContent).not.toContain(event.action);
+    expect(root.querySelector('.audit-list details[open]')).toBeNull();
+    expect(root.querySelector('.invitation-record summary')?.textContent).not.toContain('@');
+    root.querySelector<HTMLElement>('.invitation-record summary')?.click();
+    expect(root.querySelector('.invitation-record[open] code')?.textContent).toBe('invitation-id');
+
+    button('Show all')?.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.audit-list li')).toHaveLength(4);
+    button('Next')?.click();
+    fixture.detectChanges();
+    expect(admin.listAudit).toHaveBeenLastCalledWith(2);
+    expect(root.querySelectorAll('.audit-list li')).toHaveLength(1);
+    button('Show latest three')?.click();
+    fixture.detectChanges();
+    expect(admin.listAudit).toHaveBeenLastCalledWith(1);
+    expect(root.querySelectorAll('.audit-list li')).toHaveLength(3);
+  });
+
+  it('shows only the current authorized account email for invitations with a matching acceptance', () => {
+    const date = '2026-10-18T10:00:00Z';
+    const invitation = (
+      id: string,
+      state: AdminInvitation['state'],
+      acceptedUserId: string | null,
+    ): AdminInvitation => ({
+      id,
+      state,
+      accepted_user_id: acceptedUserId,
+      accepted_at: state === 'accepted' ? date : null,
+      revoked_at: state === 'revoked' ? date : null,
+      created_at: date,
+      updated_at: date,
+    });
+    const deletedUser = {
+      ...participant,
+      id: 'deleted-id',
+      email: 'deleted@example.com',
+      deleted_at: date,
+    };
+    admin.listUsers.mockClear();
+    admin.listUsers.mockReturnValueOnce(
+      of({ users: [owner, participant, deletedUser], page: 1, page_size: 25, total: 3 }),
+    );
+    admin.listInvitations.mockReturnValueOnce(
+      of({
+        invitations: [
+          invitation('known-id', 'accepted', participant.id),
+          invitation('unloaded-id', 'accepted', 'not-in-results'),
+          invitation('erased-id', 'accepted', deletedUser.id),
+          Object.assign(invitation('active-id', 'active', null), {
+            email: 'original-invite@example.com',
+            email_hmac: 'hidden-hmac-sentinel',
+          }),
+          invitation('revoked-id', 'revoked', owner.id),
+        ],
+        page: 1,
+        page_size: 25,
+        total: 5,
+      }),
+    );
+    fixture.destroy();
+    fixture = TestBed.createComponent(AdminPage);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const records = Array.from(root.querySelectorAll('.invitation-record'));
+    const summary = (index: number) => records[index].querySelector('summary')?.textContent;
+    expect(records).toHaveLength(5);
+    expect(summary(0)).toContain('participant@example.com');
+    expect(summary(0)).toContain('Accepted');
+    expect(summary(0)).not.toContain('participant-id');
+    for (const index of [1, 2, 3, 4]) {
+      expect(summary(index)).toContain('Address unavailable');
+      expect(records[index].textContent).not.toContain('@example.com');
+    }
+    expect(records[1].textContent).not.toContain('participant@example.com');
+    expect(records[3].textContent).not.toContain('hidden-hmac-sentinel');
+    expect(summary(3)).toContain('Active');
+    expect(summary(4)).toContain('Revoked');
+    expect(admin.listUsers).toHaveBeenCalledExactlyOnceWith('');
+  });
+});

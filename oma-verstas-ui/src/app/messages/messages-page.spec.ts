@@ -1,0 +1,303 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AuthService } from '../core/auth.service';
+import { MessagingService } from '../core/messaging.service';
+import { MessagesPage } from './messages-page';
+
+describe('MessagesPage', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders newest-first API history in natural order and marks an opened conversation read', async () => {
+    const { fixture, service } = await render();
+    const bubbles = [...fixture.nativeElement.querySelectorAll('.message-body')].map(
+      (node: Element) => node.textContent?.trim(),
+    );
+    expect(bubbles).toEqual(['Older incoming', 'Latest reply']);
+    expect(service['markRead']).toHaveBeenCalledWith(conversation.id, 2);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Collector Forty Three');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('<script>');
+  });
+
+  it('reuses one client message id after a failed send and clears the draft after success', async () => {
+    const firstError = { error: { detail: { code: 'TEMPORARY_FAILURE' } } };
+    const sendMessage = vi
+      .fn()
+      .mockReturnValueOnce(throwError(() => firstError))
+      .mockReturnValueOnce(
+        of({ ...latestMessage, id: 'message-3', sequence: 3, body: 'Retry me' }),
+      );
+    const { fixture } = await render({ sendMessage });
+    const textarea = fixture.nativeElement.querySelector('#message-draft') as HTMLTextAreaElement;
+    textarea.value = 'Retry me';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const form = fixture.nativeElement.querySelector('.composer') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    form.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    expect(sendMessage.mock.calls[0][2]).toBe(sendMessage.mock.calls[1][2]);
+    expect(
+      (fixture.nativeElement.querySelector('#message-draft') as HTMLTextAreaElement).value,
+    ).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Retry me');
+  });
+
+  it('offers report only for incoming messages and records an idempotent duplicate truthfully', async () => {
+    const reportMessage = vi.fn(() =>
+      of({ message_id: olderMessage.id, reported: true as const, created: false }),
+    );
+    const { fixture } = await render({ reportMessage });
+    const reportButtons = [...fixture.nativeElement.querySelectorAll('.report-action')];
+    expect(reportButtons).toHaveLength(1);
+    (reportButtons[0] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+    const submit = [...fixture.nativeElement.querySelectorAll('.dialog-actions button')].at(
+      -1,
+    ) as HTMLButtonElement;
+    submit.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(reportMessage).toHaveBeenCalledWith(olderMessage.id, 'spam', null);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'You already reported this message',
+    );
+  });
+
+  it('keeps history actions in the scrollable history before the independent composer', async () => {
+    const { fixture } = await render();
+    const root = fixture.nativeElement as HTMLElement;
+    const pane = root.querySelector('.conversation-pane') as HTMLElement;
+    const header = pane.querySelector('.conversation-header') as HTMLElement;
+    const history = pane.querySelector('.message-history') as HTMLElement;
+    const report = history.querySelector('.report-action') as HTMLButtonElement;
+    const composer = pane.querySelector('.composer') as HTMLFormElement;
+
+    expect([...pane.children]).toEqual([header, history, composer]);
+    expect(report.closest('.message-history')).toBe(history);
+    expect(composer.contains(report)).toBe(false);
+    expect(report.type).toBe('button');
+
+    report.focus();
+    expect(document.activeElement).toBe(report);
+    report.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('renders available and detail-free unavailable Exchange context per message', async () => {
+    const available = {
+      ...olderMessage,
+      context: {
+        kind: 'exchange_offer' as const,
+        state: 'available' as const,
+        offer: exchangeOffer,
+      },
+    };
+    const unavailable = {
+      ...latestMessage,
+      context: { kind: 'exchange_offer' as const, state: 'unavailable' as const },
+    };
+    const { fixture } = await render({
+      getMessages: vi.fn(() =>
+        of({ messages: [unavailable, available], next_before_sequence: null }),
+      ),
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Context model');
+    expect(root.querySelector('.message-context')?.textContent).toContain('Excellent');
+    expect(root.querySelector('.message-context')?.textContent).not.toContain('excellent');
+    expect(root.textContent).toContain(
+      'The exchange offer attached to this message is no longer available',
+    );
+    expect(root.querySelector('a[href="/u/collector-43/items/item-1"]')).not.toBeNull();
+    expect(root.querySelector('a[href="/catalogue/items/catalogue-1"]')).not.toBeNull();
+  });
+
+  it('suppresses Exchange context completely on a moderation tombstone', async () => {
+    const removed = {
+      ...olderMessage,
+      state: 'removed' as const,
+      body: null,
+      label_code: 'MESSAGE_REMOVED' as const,
+      context: { kind: 'exchange_offer' as const, state: 'unavailable' as const },
+    };
+    const { fixture } = await render({
+      getMessages: vi.fn(() => of({ messages: [removed], next_before_sequence: null })),
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Message removed');
+    expect(root.textContent).not.toContain(
+      'The exchange offer attached to this message is no longer available',
+    );
+    expect(root.querySelector('.message-context')).toBeNull();
+  });
+
+  it('adopts block and unblock responses immediately without reloading the conversation', async () => {
+    const confirm = vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    const { fixture, service } = await render();
+    const block = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button: Element) => button.textContent?.trim() === 'Block',
+    ) as HTMLButtonElement;
+    block.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service['blockOther']).toHaveBeenCalledWith(conversation.id);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'You blocked this collector for direct messaging.',
+    );
+    expect(
+      (fixture.nativeElement.querySelector('#message-draft') as HTMLTextAreaElement).disabled,
+    ).toBe(true);
+
+    const unblock = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (button: Element) => button.textContent?.trim() === 'Unblock',
+    ) as HTMLButtonElement;
+    unblock.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(service['unblockOther']).toHaveBeenCalledWith(conversation.id);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'You unblocked this collector. You can send messages again.',
+    );
+    expect(
+      (fixture.nativeElement.querySelector('#message-draft') as HTMLTextAreaElement).disabled,
+    ).toBe(false);
+    confirm.mockRestore();
+  });
+
+  it('preserves an available source context while moving between inbox and conversation', async () => {
+    const { fixture } = await render();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    (fixture.nativeElement.querySelector('.conversation-row') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenLastCalledWith(['/messages', conversation.id], {
+      queryParamsHandling: 'preserve',
+    });
+
+    (fixture.nativeElement.querySelector('.mobile-back') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenLastCalledWith(['/messages'], {
+      queryParamsHandling: 'preserve',
+    });
+  });
+});
+
+async function render(overrides: Record<string, unknown> = {}): Promise<{
+  fixture: ComponentFixture<MessagesPage>;
+  service: Record<string, ReturnType<typeof vi.fn>>;
+}> {
+  const service = {
+    listInbox: vi.fn(() =>
+      of({
+        conversations: [{ ...conversation, latest_message: latestMessage }],
+        next_cursor: null,
+      }),
+    ),
+    getConversation: vi.fn(() => of(conversation)),
+    getMessages: vi.fn(() =>
+      of({ messages: [latestMessage, olderMessage], next_before_sequence: null }),
+    ),
+    reportState: vi.fn(() => of({ reported_message_ids: [] })),
+    markRead: vi.fn(() => of({ last_read_sequence: 2, last_incoming_sequence: 2, unread: false })),
+    sendMessage: vi.fn(() => of(latestMessage)),
+    loadUnreadCount: vi.fn(),
+    blockOther: vi.fn(() => of({ viewer_blocked_other: true, send_available: false })),
+    unblockOther: vi.fn(() => of({ viewer_blocked_other: false, send_available: true })),
+    reportMessage: vi.fn(() =>
+      of({ message_id: olderMessage.id, reported: true as const, created: true }),
+    ),
+    participantLabel: vi.fn((participant: { display_name: string }) => participant.display_name),
+    errorMessage: vi.fn(() => 'Messaging request failed'),
+    ...overrides,
+  } as Record<string, ReturnType<typeof vi.fn>>;
+  await TestBed.configureTestingModule({
+    imports: [MessagesPage],
+    providers: [
+      provideRouter([]),
+      { provide: AuthService, useValue: { user: () => ({ id: 'viewer-a' }) } },
+      {
+        provide: ActivatedRoute,
+        useValue: { paramMap: of(convertToParamMap({ conversationId: conversation.id })) },
+      },
+      { provide: MessagingService, useValue: service },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(MessagesPage);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return { fixture, service };
+}
+
+const participant = {
+  state: 'available' as const,
+  handle: 'collector-43',
+  display_name: 'Collector Forty Three',
+  label_code: null,
+};
+
+const conversation = {
+  id: 'conversation-1',
+  other_participant: participant,
+  last_message_at: '2026-10-05T10:01:00Z',
+  last_sequence: 2,
+  last_read_sequence: 0,
+  last_incoming_sequence: 2,
+  unread: true,
+  send_available: true,
+  viewer_blocked_other: false,
+};
+
+const olderMessage = {
+  id: 'message-1',
+  sequence: 1,
+  sender: 'other' as const,
+  state: 'available' as const,
+  body: 'Older incoming',
+  label_code: null,
+  created_at: '2026-10-05T10:00:00Z',
+  context: null,
+};
+
+const latestMessage = {
+  id: 'message-2',
+  sequence: 2,
+  sender: 'self' as const,
+  state: 'available' as const,
+  body: 'Latest reply',
+  label_code: null,
+  created_at: '2026-10-05T10:01:00Z',
+  context: null,
+};
+
+const exchangeOffer = {
+  offer_id: 'offer-1',
+  offered_at: '2026-10-06T10:00:00Z',
+  proposal_state: 'available' as const,
+  collector: { handle: 'collector-43', display_name: 'Collector Forty Three' },
+  item: {
+    public_id: 'item-1',
+    name: 'Context model',
+    condition: 'excellent',
+    catalogue: {
+      id: 'catalogue-1',
+      name: 'Catalogue model',
+      manufacturer: 'Maker',
+      brand: null,
+      series: null,
+      scale: '1:43',
+      primary_image: null,
+    },
+  },
+};

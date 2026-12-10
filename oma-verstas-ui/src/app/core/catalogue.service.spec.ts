@@ -1,0 +1,103 @@
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { API_BASE_URL } from './api-base-url';
+import { CatalogueService } from './catalogue.service';
+
+describe('CatalogueService', () => {
+  let service: CatalogueService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api/v1' },
+      ],
+    });
+    service = TestBed.inject(CatalogueService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends browse filters and server pagination without empty parameters', () => {
+    service
+      .listItems({
+        q: '  Moskvich  ',
+        manufacturerId: 'maker-a',
+        manufacturerGroup: 'saratov-lineage',
+        brandId: 'brand-a',
+        seriesId: '',
+        scaleId: 'scale-43',
+        presentationGroup: 'saratov-historical-lineage-v1',
+        sort: 'article',
+        page: 3,
+        pageSize: 24,
+      })
+      .subscribe();
+
+    const request = http.expectOne((candidate) => candidate.url === '/api/v1/catalogue/items');
+    expect(request.request.params.get('q')).toBe('Moskvich');
+    expect(request.request.params.get('manufacturer_id')).toBe('maker-a');
+    expect(request.request.params.get('manufacturer_group')).toBe('saratov-lineage');
+    expect(request.request.params.get('brand_id')).toBe('brand-a');
+    expect(request.request.params.has('series_id')).toBe(false);
+    expect(request.request.params.get('scale_id')).toBe('scale-43');
+    expect(request.request.params.get('presentation_group')).toBe('saratov-historical-lineage-v1');
+    expect(request.request.params.get('sort')).toBe('article');
+    expect(request.request.params.get('page')).toBe('3');
+    expect(request.request.params.get('page_size')).toBe('24');
+    request.flush({ items: [], page: 3, page_size: 24, total: 0 });
+  });
+
+  it('uses the dedicated detail and provenance endpoints', () => {
+    service.getItem('catalogue-a').subscribe();
+    const detail = http.expectOne('/api/v1/catalogue/items/catalogue-a');
+    expect(detail.request.method).toBe('GET');
+    detail.flush({});
+
+    service.getProvenance('catalogue-a').subscribe();
+    const provenance = http.expectOne('/api/v1/catalogue/items/catalogue-a/provenance');
+    expect(provenance.request.method).toBe('GET');
+    provenance.flush({});
+  });
+
+  it('loads bounded filter reference pages and scopes Series by public maker group', () => {
+    service.listBrands().subscribe();
+    service.listManufacturers().subscribe();
+    service.listManufacturerGroups().subscribe();
+    service.listSeries(undefined, 'saratov-lineage').subscribe();
+    service.listScales().subscribe();
+
+    const brands = http.expectOne((candidate) => candidate.url === '/api/v1/catalogue/brands');
+    expect(brands.request.params.get('page_size')).toBe('100');
+    brands.flush({ items: [], page: 1, page_size: 100, total: 0 });
+
+    const manufacturers = http.expectOne(
+      (candidate) => candidate.url === '/api/v1/catalogue/manufacturers',
+    );
+    expect(manufacturers.request.params.get('page_size')).toBe('100');
+    manufacturers.flush({ items: [], page: 1, page_size: 100, total: 0 });
+
+    const groups = http.expectOne('/api/v1/catalogue/manufacturer-groups');
+    groups.flush({ items: [], total: 0 });
+
+    const series = http.expectOne((candidate) => candidate.url === '/api/v1/catalogue/series');
+    expect(series.request.params.has('manufacturer_id')).toBe(false);
+    expect(series.request.params.get('manufacturer_group')).toBe('saratov-lineage');
+    series.flush({ items: [], page: 1, page_size: 100, total: 0 });
+
+    const scales = http.expectOne((candidate) => candidate.url === '/api/v1/catalogue/scales');
+    expect(scales.request.params.get('page_size')).toBe('100');
+    scales.flush({ items: [], page: 1, page_size: 100, total: 0 });
+  });
+
+  it('maps not-found and general failures to collector-safe messages', () => {
+    expect(service.isNotFound(new HttpErrorResponse({ status: 404 }))).toBe(true);
+    expect(service.errorMessage(new HttpErrorResponse({ status: 404 }))).toContain('unavailable');
+    expect(service.errorMessage(new Error('network'))).toContain('could not load');
+  });
+});

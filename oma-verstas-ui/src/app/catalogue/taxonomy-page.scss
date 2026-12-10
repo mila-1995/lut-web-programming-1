@@ -1,0 +1,243 @@
+@use 'catalogue-card-layout';
+:host {
+  display: block;
+  width: 100%;
+  color: #192431;
+  font-family: 'IBM Plex Sans Variable', 'IBM Plex Sans', sans-serif;
+}
+.taxonomy-page {
+  display: grid;
+  gap: 0;
+}
+.breadcrumbs {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding: 24px 62px;
+  font-size: 14px;
+}
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.breadcrumbs li + li::before {
+  content: '/';
+  margin-right: 8px;
+}
+.breadcrumbs a {
+  color: inherit;
+  text-decoration: none;
+}
+.breadcrumbs a:hover {
+  color: #a8393c;
+}
+a:hover {
+  text-decoration: none;
+}
+.section-count {
+  color: #d3d6da;
+  margin: 8px 0 0;
+}
+.coming-soon {
+  color: #d3d6da;
+}
+.maker-series,
+.series-records,
+.model-browser {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding: 48px 62px 64px;
+}
+h2 {
+  margin: 0 0 40px;
+  font:
+    400 48px/1.2 'Russo One',
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+}
+.taxonomy-cards,
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.taxonomy-cards li {
+  min-width: 0;
+}
+.taxonomy-cards a {
+  display: flex;
+  min-height: 301px;
+  height: 100%;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: 24px;
+  padding: 24px;
+  background: #243447;
+  box-shadow: 0 3px 4px rgb(0 0 0 / 15%);
+  color: #f5efe8;
+  text-decoration: none;
+}
+.taxonomy-cards a:hover strong {
+  color: #f17b7f;
+  text-decoration: none;
+}
+.taxonomy-cards strong {
+  font:
+    400 24px/1.25 'Russo One',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.taxonomy-cards small {
+  margin-top: auto;
+  color: #d3d6da;
+  font-size: 18px;
+}
+.series-logo {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 269 / 150;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #192431;
+}
+.series-logo img {
+  width: 100%;
+  height: 100%;
+  max-height: 180px;
+  object-fit: contain;
+}
+.series-logo span {
+  padding: 12px;
+  font:
+    400 22px/1.25 'Russo One',
+    sans-serif;
+  text-align: center;
+}
+.item-grid {
+  @include catalogue-card-layout.align-card-rows;
+}
+.filter-panel {
+  margin-bottom: 28px;
+}
+summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-size: 18px;
+}
+.model-browser > section {
+  margin-top: 24px;
+}
+.taxonomy-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 0.75fr)) auto;
+  align-items: end;
+  gap: 16px;
+  margin-block: 16px 28px;
+  border: 1px solid #d3d6da;
+  border-radius: 20px;
+  padding: 24px;
+  background: #f5efe8;
+}
+.taxonomy-filters:not(:has([name='seriesOwnership'])) {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr) auto;
+}
+.taxonomy-filters label {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+.taxonomy-filters input,
+.taxonomy-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #243447;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f5efe8;
+  color: #192431;
+  font: inherit;
+}
+.taxonomy-filters button {
+  min-height: 44px;
+  border: 1px solid #a8393c;
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: #a8393c;
+  color: #f5efe8;
+  font: inherit;
+  cursor: pointer;
+}
+.empty {
+  grid-column: 1 / -1;
+  padding: 40px;
+  text-align: center;
+}
+.section-heading p {
+  margin: -20px 0 24px;
+  text-align: center;
+}
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+  outline: 3px solid #a8393c;
+  outline-offset: 4px;
+}
+@media (width <= 1000px) {
+  .breadcrumbs {
+    padding-inline: 56px;
+  }
+  .maker-series,
+  .series-records,
+  .model-browser {
+    padding: 40px 56px 48px;
+  }
+  .taxonomy-cards,
+  .item-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  h2 {
+    margin-bottom: 32px;
+    font-size: 36px;
+  }
+  .taxonomy-filters,
+  .taxonomy-filters:not(:has([name='seriesOwnership'])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 540px) {
+  .breadcrumbs {
+    padding: 20px 26px;
+  }
+  .maker-series,
+  .series-records,
+  .model-browser {
+    padding: 32px 26px 40px;
+  }
+  .taxonomy-cards,
+  .item-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  h2 {
+    margin-bottom: 28px;
+    font-size: 32px;
+  }
+  .taxonomy-filters,
+  .taxonomy-filters:not(:has([name='seriesOwnership'])) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+}
+
+#maker-series-title {
+  scroll-margin-block-start: 24px;
+}

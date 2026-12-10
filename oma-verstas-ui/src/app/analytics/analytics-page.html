@@ -1,0 +1,715 @@
+<section class="analytics" [attr.aria-busy]="busy()">
+  <header class="analytics-header ui-page-header">
+    <div>
+      <p class="eyebrow ui-eyebrow" i18n="@@analyticsEyebrow">Private collection insights</p>
+      <div class="title-with-info">
+        <h1 i18n="@@analyticsTitle">Analytics</h1>
+        <app-info-disclosure label="About Analytics" i18n-label="@@aboutAnalytics">
+          <p i18n="@@analyticsIntroduction">
+            Values come from your collection records. Monetary totals are always separated by
+            currency.
+          </p>
+        </app-info-disclosure>
+      </div>
+    </div>
+  </header>
+
+  <form class="analytics-filters ui-surface" (ngSubmit)="applyDraft()">
+    <div class="scope-control">
+      <span class="field-label" i18n="@@analyticsScope">Scope</span>
+      <strong>{{ appliedScopeSummary() }}</strong>
+      <button
+        class="secondary compact"
+        type="button"
+        aria-controls="analytics-scope-chooser"
+        [attr.aria-expanded]="scopeChooserOpen()"
+        (click)="openScopeChooser()"
+        i18n="@@analyticsChooseCollections"
+      >
+        Choose Collections
+      </button>
+    </div>
+    <label for="analytics-period" i18n="@@analyticsPeriod">Time grouping</label>
+    <select
+      id="analytics-period"
+      name="period"
+      [(ngModel)]="period"
+      (ngModelChange)="settingsDraftChanged()"
+    >
+      <option value="year" i18n="@@byYear">By year</option>
+      <option value="month" i18n="@@byMonth">By month</option>
+    </select>
+    <label for="valuation-scope" i18n="@@valuationScope">Valuation includes</label>
+    <select
+      id="valuation-scope"
+      name="valuationScope"
+      [(ngModel)]="valuationScope"
+      (ngModelChange)="settingsDraftChanged()"
+    >
+      <option value="curated" i18n="@@curatedOnly">Curated collection</option>
+      <option value="duplicates" i18n="@@duplicatesOnly">Duplicates only</option>
+      <option value="owned" i18n="@@allOwned">All owned items</option>
+    </select>
+    <button
+      class="primary"
+      type="submit"
+      [disabled]="reportLoading() || scopeRecoveryRequired()"
+      i18n="@@applyAnalytics"
+    >
+      Apply
+    </button>
+    @if (!scopeChooserOpen() && scopeDraftError()) {
+      <p class="field-error analytics-filter-error" role="alert">{{ scopeDraftError() }}</p>
+    }
+  </form>
+
+  @if (scopeChooserOpen()) {
+    <section
+      id="analytics-scope-chooser"
+      class="scope-chooser ui-surface"
+      aria-labelledby="analytics-scope-title"
+    >
+      <header>
+        <div>
+          <h2 id="analytics-scope-title" i18n="@@analyticsChooseCollections">Choose Collections</h2>
+          <p i18n="@@analyticsScopeChooserHelp">
+            Build one report from all, one, or an explicit set of your server Collections.
+          </p>
+        </div>
+        <button
+          class="secondary compact"
+          type="button"
+          (click)="cancelScopeChooser()"
+          i18n="@@close"
+        >
+          Close
+        </button>
+      </header>
+      <fieldset class="scope-modes">
+        <legend i18n="@@analyticsScope">Scope</legend>
+        <label>
+          <input
+            type="radio"
+            name="analyticsScopeDraft"
+            value="all"
+            [(ngModel)]="scope"
+            (ngModelChange)="scopeChanged()"
+          />
+          <span i18n="@@allCollections">All collections</span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="analyticsScopeDraft"
+            value="collection"
+            [(ngModel)]="scope"
+            (ngModelChange)="scopeChanged()"
+          />
+          <span i18n="@@analyticsOneCollection">Selected collection</span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="analyticsScopeDraft"
+            value="selected"
+            [(ngModel)]="scope"
+            (ngModelChange)="scopeChanged()"
+          />
+          <span i18n="@@analyticsSelectedCollections">Selected collections</span>
+        </label>
+      </fieldset>
+
+      @if (scope === 'collection') {
+        <label class="collection-select" for="analytics-collection" i18n="@@collectionSelector">
+          Collection
+        </label>
+        <select
+          id="analytics-collection"
+          name="collectionId"
+          [(ngModel)]="collectionId"
+          [disabled]="collectionsLoading()"
+        >
+          @for (collection of collections(); track collection.id) {
+            <option [value]="collection.id">{{ collectionLabel(collection) }}</option>
+          }
+        </select>
+      } @else if (scope === 'selected') {
+        <div class="collection-checklist" data-testid="analytics-collection-checklist">
+          @for (collection of collections(); track collection.id) {
+            <label>
+              <input
+                type="checkbox"
+                [attr.data-collection-id]="collection.id"
+                [checked]="selectedDraftChecked(collection.id)"
+                (change)="setSelectedDraftCollection(collection.id, $any($event.target).checked)"
+              />
+              <span>{{ collectionLabel(collection) }}</span>
+            </label>
+          } @empty {
+            <p class="muted" i18n="@@analyticsNoCollectionChoices">
+              No server Collections are available.
+            </p>
+          }
+        </div>
+        <p class="selection-count">
+          <span i18n="@@analyticsCollectionsChosen">Collections chosen:</span>
+          <strong>{{ selectedCollectionIds.length }} / 50</strong>
+        </p>
+        @if (selectionLimitExceeded()) {
+          <p class="field-error" role="alert" i18n="@@analyticsCollectionLimit">
+            Choose no more than 50 Collections.
+          </p>
+        }
+      }
+
+      @if (scopeDraftError()) {
+        <p class="field-error" role="alert">{{ scopeDraftError() }}</p>
+      }
+      <div class="scope-actions">
+        <button class="secondary" type="button" (click)="cancelScopeChooser()" i18n="@@cancel">
+          Cancel
+        </button>
+        <button
+          class="primary"
+          type="button"
+          [disabled]="collectionsLoading() || selectionLimitExceeded()"
+          (click)="applyDraft()"
+          i18n="@@applyAnalytics"
+        >
+          Apply
+        </button>
+      </div>
+    </section>
+  }
+
+  @if (collectionsLoading()) {
+    <p class="operation-status" role="status" i18n="@@loadingCollections">Loading collections…</p>
+  }
+  @if (collectionsError()) {
+    <div class="alert" role="alert">
+      <p>{{ collectionsError() }}</p>
+      <button type="button" (click)="retryCollections()" i18n="@@tryAgain">Try again</button>
+    </div>
+  }
+  @if (reportError()) {
+    <div class="alert" role="alert">
+      <p>{{ reportError() }}</p>
+      @if (scopeRecoveryRequired()) {
+        <button type="button" (click)="openScopeChooser()" i18n="@@chooseCollections">
+          Choose Collections
+        </button>
+      } @else {
+        <button type="button" (click)="retryReport()" i18n="@@tryAgain">Try again</button>
+      }
+    </div>
+  }
+
+  @if (reportLoading()) {
+    <div class="analytics-loading" role="status" i18n="@@loadingAnalytics">Loading analytics…</div>
+  } @else if (report(); as data) {
+    <p class="scope-note">
+      <strong i18n="@@showingScope">Showing:</strong>
+      {{ scopeLabel(data) }} ·
+      {{ periodLabel(data) }}
+    </p>
+
+    <section class="state-summary" aria-labelledby="state-title">
+      <div class="section-title-with-info">
+        <h2 id="state-title" i18n="@@collectionStateTitle">Collection state</h2>
+        <app-info-disclosure label="About collection state" i18n-label="@@aboutCollectionState">
+          <p i18n="@@analyticsArchiveDefinition">
+            Archived items remain in their lifecycle totals. Recently deleted items are excluded.
+          </p>
+          <p i18n="@@analyticsDuplicateDefinition">
+            Duplicates are separate physical models marked with the Duplicate storage role; they are
+            not merged with the main collection count.
+          </p>
+        </app-info-disclosure>
+      </div>
+      <dl class="state-metrics" data-testid="analytics-state-grid">
+        <div class="state-metric primary-state" data-state="curated">
+          <dt i18n="@@analyticsMainCollection">Main collection</dt>
+          <dd>{{ data.overview.state.curated }}</dd>
+        </div>
+        <div class="state-metric primary-state" data-state="duplicates">
+          <dt i18n="@@duplicates">Duplicates</dt>
+          <dd>{{ data.overview.state.duplicates }}</dd>
+        </div>
+        <div class="state-metric" data-state="sold">
+          <dt i18n="@@lifecycleSold">Sold</dt>
+          <dd>{{ data.overview.state.sold }}</dd>
+        </div>
+        <div class="state-metric" data-state="exchanged">
+          <dt i18n="@@lifecycleExchanged">Exchanged</dt>
+          <dd>{{ data.overview.state.exchanged }}</dd>
+        </div>
+        <div class="state-metric" data-state="gifted">
+          <dt i18n="@@lifecycleGifted">Gifted</dt>
+          <dd>{{ data.overview.state.gifted }}</dd>
+        </div>
+        <div class="state-metric" data-state="archived">
+          <dt i18n="@@archivedItems">Archived</dt>
+          <dd>{{ data.overview.state.archived }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <div class="section-grid">
+      <section class="panel ui-surface" aria-labelledby="recent-additions-title">
+        <header>
+          <h2 id="recent-additions-title" i18n="@@analyticsRecentAdditions">Recent additions</h2>
+          <app-info-disclosure label="About recent additions" i18n-label="@@aboutRecentAdditions">
+            <p i18n="@@analyticsRecentAdditionsDefinition">
+              Based on when the current physical item was added to this application, not its
+              acquisition date or latest update.
+            </p>
+          </app-info-disclosure>
+        </header>
+        <ng-template #recentRows let-items>
+          @for (item of items; track item.id) {
+            <li>
+              <span>
+                <a [routerLink]="workspace.link('/items', item.id)">{{ item.name }}</a>
+                <small>{{ item.collection_name }} · {{ createdAt(item.created_at) }}</small>
+              </span>
+              @if (item.holding_role === 'duplicate') {
+                <strong i18n="@@holdingDuplicate">Duplicate</strong>
+              }
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@analyticsNoRecentAdditions">No current items added yet</li>
+          }
+        </ng-template>
+        <ul class="ranked-list recent-additions">
+          <ng-container
+            *ngTemplateOutlet="
+              recentRows;
+              context: { $implicit: data.recent_additions.slice(0, 4) }
+            "
+          />
+        </ul>
+        @if (data.recent_additions.length > 4) {
+          <details class="recent-disclosure">
+            <summary i18n="@@analyticsMoreRecentAdditions">More recent additions</summary>
+            <ul class="ranked-list recent-additions">
+              <ng-container
+                *ngTemplateOutlet="
+                  recentRows;
+                  context: { $implicit: data.recent_additions.slice(4) }
+                "
+              />
+            </ul>
+          </details>
+        }
+      </section>
+
+      <section class="panel ui-surface" aria-labelledby="missing-metadata-title">
+        <header>
+          <h2 id="missing-metadata-title" i18n="@@analyticsMissingMetadata">Missing metadata</h2>
+          <app-info-disclosure label="About missing metadata" i18n-label="@@aboutMissingMetadata">
+            <!-- prettier-ignore -->
+            <p i18n="@@analyticsMissingMetadataPopulation">{data.missing_metadata.population_count, plural,
+              one {{{ data.missing_metadata.population_count }} owned item assessed, including duplicates.}
+              other {{{ data.missing_metadata.population_count }} owned items assessed, including duplicates.}
+            }</p>
+            <p i18n="@@analyticsMissingMetadataRules">
+              Counts can overlap. Former and recently deleted items are excluded. A usable photo has
+              finished processing and remains in the collection.
+            </p>
+          </app-info-disclosure>
+        </header>
+        <dl class="compact-metrics">
+          <div>
+            <dt i18n="@@analyticsMissingManufacturer">Missing manufacturer</dt>
+            <dd>{{ data.missing_metadata.missing_manufacturer }}</dd>
+          </div>
+          <div>
+            <dt i18n="@@analyticsMissingScale">Missing scale</dt>
+            <dd>{{ data.missing_metadata.missing_scale }}</dd>
+          </div>
+          <div>
+            <dt i18n="@@analyticsNoAcquisition">No Acquisition</dt>
+            <dd>{{ data.missing_metadata.no_acquisition }}</dd>
+          </div>
+          <div>
+            <dt i18n="@@analyticsNoUsablePhoto">No usable photo</dt>
+            <dd>{{ data.missing_metadata.no_usable_photo }}</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <div class="analytics-sections">
+      <details class="panel ui-surface analytics-section" open aria-labelledby="acquisition-title">
+        <summary>
+          <h2 id="acquisition-title" i18n="@@acquisitionAnalytics">Acquisitions</h2>
+          <strong>{{ data.acquisitions.recorded_count }}</strong>
+        </summary>
+        <app-info-disclosure
+          class="section-info"
+          label="About acquisition totals"
+          i18n-label="@@aboutAcquisitionTotals"
+        >
+          <p i18n="@@spendingDefinition">
+            Only purchase acquisitions with a recorded price are spending. Gifts, exchanges and
+            favourites prices are excluded.
+          </p>
+        </app-info-disclosure>
+        <h3 i18n="@@acquisitionTypes">Acquisition types</h3>
+        <ul class="ranked-list">
+          @for (row of data.acquisitions.by_type; track row.key) {
+            <li>
+              <span>{{ acquisitionTypeLabel(row.key) }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        <h3 i18n="@@purchaseSpending">Recorded purchase spending</h3>
+        <ul class="money-list">
+          @for (row of data.acquisitions.purchase_spending; track row.currency) {
+            <li>{{ amount(row) }}</li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedSpending">No recorded purchase spending</li>
+          }
+        </ul>
+        @if (data.acquisitions.purchases_without_recorded_price) {
+          <!-- prettier-ignore -->
+          <p class="definition" i18n="@@analyticsPurchasesMissingPriceCount">{data.acquisitions.purchases_without_recorded_price, plural,
+            one {{{ data.acquisitions.purchases_without_recorded_price }} purchase has no recorded price.}
+            other {{{ data.acquisitions.purchases_without_recorded_price }} purchases have no recorded price.}
+          }</p>
+        }
+      </details>
+
+      <details class="panel ui-surface analytics-section" open aria-labelledby="disposition-title">
+        <summary>
+          <h2 id="disposition-title" i18n="@@dispositionAnalytics">Dispositions</h2>
+          <strong>{{ data.dispositions.recorded_count }}</strong>
+        </summary>
+        <app-info-disclosure
+          class="section-info"
+          label="About disposition totals"
+          i18n-label="@@aboutDispositionTotals"
+        >
+          <p i18n="@@proceedsDefinition">
+            Only non-void sales with a recorded amount are sale proceeds.
+          </p>
+        </app-info-disclosure>
+        <h3 i18n="@@dispositionTypes">Disposition types</h3>
+        <ul class="ranked-list">
+          @for (row of data.dispositions.by_type; track row.key) {
+            <li>
+              <span>{{ dispositionTypeLabel(row.key) }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        <h3 i18n="@@saleProceeds">Recorded sale proceeds</h3>
+        <ul class="money-list">
+          @for (row of data.dispositions.sale_proceeds; track row.currency) {
+            <li>{{ amount(row) }}</li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedProceeds">No recorded sale proceeds</li>
+          }
+        </ul>
+        @if (data.overview.state.lost || data.overview.state.disposed) {
+          <h3 i18n="@@analyticsOtherLifecycleOutcomes">Other lifecycle outcomes</h3>
+          <dl class="compact-metrics">
+            @if (data.overview.state.lost) {
+              <div>
+                <dt i18n="@@historicalLossStatus">Reported lost</dt>
+                <dd>{{ data.overview.state.lost }}</dd>
+              </div>
+            }
+            @if (data.overview.state.disposed) {
+              <div>
+                <dt i18n="@@dispositionOther">Other disposition</dt>
+                <dd>{{ data.overview.state.disposed }}</dd>
+              </div>
+            }
+          </dl>
+        }
+      </details>
+
+      <section class="panel ui-surface" aria-labelledby="activity-title">
+        <header>
+          <h2 id="activity-title" i18n="@@acquisitionActivity">Acquisition activity</h2>
+        </header>
+        @if (data.acquisitions.by_period.length) {
+          <ol
+            class="bar-chart"
+            aria-label="Acquisitions over time"
+            i18n-aria-label="@@acquisitionsOverTime"
+          >
+            @for (row of data.acquisitions.by_period; track row.period) {
+              <li>
+                <span>{{ periodValue(row.period) }}</span>
+                <div><i [style.width.%]="percentage(row.count)"></i></div>
+                <strong>{{ row.count }}</strong>
+              </li>
+            }
+          </ol>
+        } @else {
+          <p class="empty" i18n="@@noStrictDateActivity">
+            No acquisitions have dates precise enough for this grouping.
+          </p>
+        }
+        @if (data.acquisitions.insufficient_date_count) {
+          <!-- prettier-ignore -->
+          <p class="definition" i18n="@@analyticsDatesExcludedCount">{data.acquisitions.insufficient_date_count, plural,
+            one {{{ data.acquisitions.insufficient_date_count }} acquisition is outside the chart because its date is approximate, a range or unknown.}
+            other {{{ data.acquisitions.insufficient_date_count }} acquisitions are outside the chart because their dates are approximate, ranges or unknown.}
+          }</p>
+        }
+      </section>
+
+      <details class="panel ui-surface analytics-section" open aria-labelledby="composition-title">
+        <summary><h2 id="composition-title" i18n="@@compositionAnalytics">Composition</h2></summary>
+        <div class="title-with-info composition-intro">
+          <p class="definition" i18n="@@analyticsPersonalMetadataDefinition">
+            Grouped by the details recorded on your models.
+          </p>
+          <app-info-disclosure
+            label="About collection composition"
+            i18n-label="@@aboutCollectionComposition"
+          >
+            <p i18n="@@analyticsCompositionHelp">
+              This breakdown uses the details on your collection items, such as manufacturer and
+              scale. Series progress uses links to Catalogue entries.
+            </p>
+          </app-info-disclosure>
+        </div>
+        <h3>
+          <span i18n="@@analyticsTopEight">Top 8</span> ·
+          <span i18n="@@analyticsRecordedModelManufacturers"
+            >Recorded scale-model manufacturers</span
+          >
+        </h3>
+        <ul class="ranked-list">
+          @for (row of top(data.composition.manufacturers); track row.key) {
+            <li>
+              <span>{{ row.key }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        @if (data.composition.manufacturers.unknown_count) {
+          <p class="muted">
+            {{ data.composition.manufacturers.unknown_count }}
+            <span i18n="@@unknownValues">unknown</span>
+          </p>
+        }
+        @if (remainingCount(data.composition.manufacturers); as remaining) {
+          <p class="muted">
+            {{ remaining }}
+            <span i18n="@@analyticsOtherRecordedValues">items across other recorded values</span>
+          </p>
+        }
+        <h3>
+          <span i18n="@@analyticsTopEight">Top 8</span> ·
+          <span i18n="@@analyticsPrototypeBrands">Prototype brands</span>
+        </h3>
+        <ul class="ranked-list">
+          @for (row of top(data.composition.prototype_brands); track row.key) {
+            <li>
+              <span>{{ row.key }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        @if (data.composition.prototype_brands.unknown_count) {
+          <p class="muted">
+            {{ data.composition.prototype_brands.unknown_count }}
+            <span i18n="@@unknownValues">unknown</span>
+          </p>
+        }
+        @if (remainingCount(data.composition.prototype_brands); as remaining) {
+          <p class="muted">
+            {{ remaining }}
+            <span i18n="@@analyticsOtherRecordedValues">items across other recorded values</span>
+          </p>
+        }
+        <h3>
+          <span i18n="@@analyticsTopEight">Top 8</span> ·
+          <span i18n="@@analyticsPersonalSeriesLabels">Personal series labels</span>
+        </h3>
+        <ul class="ranked-list">
+          @for (row of top(data.composition.series); track row.key) {
+            <li>
+              <span>{{ row.key }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        @if (data.composition.series.unknown_count) {
+          <p class="muted">
+            {{ data.composition.series.unknown_count }}
+            <span i18n="@@unknownValues">unknown</span>
+          </p>
+        }
+        @if (remainingCount(data.composition.series); as remaining) {
+          <p class="muted">
+            {{ remaining }}
+            <span i18n="@@analyticsOtherRecordedValues">items across other recorded values</span>
+          </p>
+        }
+        <h3>
+          <span i18n="@@analyticsTopEight">Top 8</span> ·
+          <span i18n="@@analyticsPersonalScaleLabels">Personal scale labels</span>
+        </h3>
+        <ul class="ranked-list">
+          @for (row of top(data.composition.scales); track row.key) {
+            <li>
+              <span>{{ row.key }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedData">No recorded data</li>
+          }
+        </ul>
+        @if (data.composition.scales.unknown_count) {
+          <p class="muted">
+            {{ data.composition.scales.unknown_count }}
+            <span i18n="@@unknownValues">unknown</span>
+          </p>
+        }
+        @if (remainingCount(data.composition.scales); as remaining) {
+          <p class="muted">
+            {{ remaining }}
+            <span i18n="@@analyticsOtherRecordedValues">items across other recorded values</span>
+          </p>
+        }
+      </details>
+
+      <details class="panel ui-surface analytics-section" open aria-labelledby="valuation-title">
+        <summary>
+          <h2 id="valuation-title" i18n="@@valuationAnalytics">Current valuation</h2>
+          <strong>{{ data.valuations.current.valued_item_count }}</strong>
+        </summary>
+        <app-info-disclosure
+          class="section-info"
+          label="About current valuation"
+          i18n-label="@@aboutCurrentValuation"
+        >
+          <p i18n="@@valuationDefinition">
+            The latest active valuation per item and currency is used. Currencies are never
+            converted or combined.
+          </p>
+        </app-info-disclosure>
+        <ul class="valuation-total">
+          @for (row of data.valuations.current.totals; track row.currency) {
+            <li>{{ amount(row) }}</li>
+          } @empty {
+            <li class="muted" i18n="@@noCurrentValuations">No current valuations in this scope</li>
+          }
+        </ul>
+        @if (data.valuations.current.insufficient_date_item_count) {
+          <!-- prettier-ignore -->
+          <p class="definition" i18n="@@analyticsValuationsOutsideTrendCount">{data.valuations.current.insufficient_date_item_count, plural,
+            one {{{ data.valuations.current.insufficient_date_item_count }} current valuation has a date too imprecise for the trend.}
+            other {{{ data.valuations.current.insufficient_date_item_count }} current valuations have dates too imprecise for the trend.}
+          }</p>
+        }
+        <h3 i18n="@@valuationTrend">Valuation trend</h3>
+        <div class="table-scroll" tabindex="0">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@periodColumn">Period</th>
+                <th scope="col" i18n="@@currencyColumn">Currency</th>
+                <th scope="col" i18n="@@amountColumn">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of data.valuations.trend; track row.period + row.currency) {
+                <tr>
+                  <th scope="row">{{ periodValue(row.period) }}</th>
+                  <td>{{ row.currency }}</td>
+                  <td>{{ amount(row) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="3" i18n="@@noTrendData">No precise dated valuations for a trend.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="panel ui-surface analytics-section" open aria-labelledby="categories-title">
+        <summary><h2 id="categories-title" i18n="@@categoriesTitle">Categories</h2></summary>
+        <app-info-disclosure
+          class="section-info"
+          label="About categories"
+          i18n-label="@@aboutCategories"
+        >
+          <p i18n="@@categoriesNotMerged">
+            Categories remain scoped to their collection; matching labels are not merged.
+          </p>
+        </app-info-disclosure>
+        <ul class="ranked-list">
+          @for (row of data.composition.categories; track row.category_id) {
+            <li>
+              <span>{{ row.collection_name }} · {{ row.category_name }}</span
+              ><strong>{{ row.count }}</strong>
+            </li>
+          } @empty {
+            <li class="muted" i18n="@@noRecordedCategories">No assigned categories</li>
+          }
+        </ul>
+      </details>
+      <details class="panel ui-surface analytics-section" open aria-labelledby="wishlist-title">
+        <summary><h2 id="wishlist-title" i18n="@@navWishlist">Favourites</h2></summary>
+        <app-info-disclosure
+          class="section-info"
+          label="About Favourites analytics"
+          i18n-label="@@aboutWishlistAnalytics"
+        >
+          <p i18n="@@analyticsWishlistDefinition">
+            Favourites maximum prices are planning data, not spending.
+          </p>
+          @if (data.overview.wishlist.scope === 'target_collection') {
+            <p i18n="@@analyticsWishlistTargetCollectionDefinition">
+              In selected-collection scope, these are Favourites entries whose preferred target is
+              this Collection. Favourites entries do not belong to a Collection.
+            </p>
+          } @else if (data.overview.wishlist.scope === 'target_collections') {
+            <p i18n="@@analyticsWishlistTargetCollectionsDefinition">
+              In selected-Collections scope, only Favourites entries explicitly targeting one of
+              these Collections are counted. Untargeted entries remain in All collections.
+            </p>
+          }
+        </app-info-disclosure>
+        <div class="mini-stats">
+          <div>
+            <strong>{{ data.overview.wishlist.active }}</strong
+            ><span i18n="@@analyticsWishlistActive">Active</span>
+          </div>
+          <div>
+            <strong>{{ data.overview.wishlist.high_priority }}</strong
+            ><span i18n="@@analyticsPriorityHigh">High priority</span>
+          </div>
+          <div>
+            <strong>{{ data.overview.wishlist.fulfilled }}</strong
+            ><span i18n="@@analyticsWishlistFulfilled">Fulfilled</span>
+          </div>
+          <div>
+            <strong>{{ data.overview.wishlist.dismissed }}</strong
+            ><span i18n="@@analyticsWishlistDismissed">Dismissed</span>
+          </div>
+        </div>
+      </details>
+    </div>
+  }
+</section>

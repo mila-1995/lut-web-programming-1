@@ -1,0 +1,127 @@
+<main class="public-page">
+  @if (preview(); as collectionId) {
+    <a
+      class="preview-return"
+      routerLink="/collections"
+      [queryParams]="{ collection: collectionId, settings: 'showcase' }"
+      i18n="@@showcaseBackToSettings"
+      >Back to showcase settings</a
+    >
+  } @else {
+    <app-saved-return-link />
+  }
+  @if (loading()) {
+    <p class="state-card ui-surface" role="status" i18n="@@publicCollectionLoading">
+      Loading public collection…
+    </p>
+  } @else if (notFound()) {
+    <section class="state-card ui-surface">
+      <p class="eyebrow ui-eyebrow" i18n="@@publicContentUnavailable">Public page unavailable</p>
+      <h1 i18n="@@publicCollectionUnavailable">This public collection is not available</h1>
+      <p i18n="@@publicContentUnavailableBody">
+        The address may be incorrect, or the content may no longer be public.
+      </p>
+      <a routerLink="/" i18n="@@publicProfileReturnHome">Return to OMA VERSTAS</a>
+    </section>
+  } @else if (error()) {
+    <p class="state-card ui-surface error" role="alert">{{ error() }}</p>
+  } @else if (collection(); as current) {
+    <header class="public-header">
+      <div>
+        <p class="eyebrow ui-eyebrow" i18n="@@publicCollectionLabel">Public collection</p>
+        <h1>{{ current.name }}</h1>
+        <p class="owner">
+          <span i18n="@@collectedBy">Collected by</span>
+          <a [routerLink]="['/u', current.owner.handle]">{{ current.owner.display_name }}</a>
+        </p>
+        @if (current.description) {
+          <p class="description">{{ current.description }}</p>
+        }
+      </div>
+      <p class="count">
+        <strong>{{ current.total }}</strong>
+        <span>{{ itemCountNoun(current.total) }}</span>
+      </p>
+      @if (savedState(); as state) {
+        @if (state.can_save) {
+          <button
+            type="button"
+            class="save-action"
+            [attr.aria-pressed]="state.viewer_saved"
+            [disabled]="savePending()"
+            (click)="toggleSaved()"
+          >
+            @if (state.viewer_saved) {
+              <span i18n="@@removeFromSaved">Remove from Saved</span>
+            } @else {
+              <span i18n="@@saveAction">Save</span>
+            }
+          </button>
+        }
+      }
+    </header>
+    @if (saveMessage()) {
+      <p class="save-message" role="alert">{{ saveMessage() }}</p>
+    }
+
+    @if (current.items.length === 0) {
+      <section class="state-card ui-surface empty">
+        <h2 i18n="@@publicCollectionEmpty">No public items yet</h2>
+        <p i18n="@@publicCollectionEmptyBody">
+          This collection is public, but it has no public items.
+        </p>
+      </section>
+    } @else {
+      <section
+        class="item-grid"
+        aria-label="Public collection items"
+        i18n-aria-label="@@publicCollectionItems"
+      >
+        @for (item of current.items; track item.public_id) {
+          <a
+            class="item-card ui-surface"
+            [routerLink]="['/u', current.owner.handle, 'items', item.public_id]"
+            [queryParams]="preview() ? { preview: preview(), page: current.page } : {}"
+          >
+            <div class="image-frame">
+              <app-public-showcase-image
+                [photo]="item.selected_photo"
+                [catalogue]="item.catalogue?.primary_image"
+                [name]="item.name"
+              />
+            </div>
+            <div class="card-copy">
+              <h2>{{ item.name }}</h2>
+              @if (subtitle(item)) {
+                <p>{{ subtitle(item) }}</p>
+              }
+            </div>
+          </a>
+        }
+      </section>
+      @if (current.total > current.page_size) {
+        <nav class="pagination" aria-label="Collection pages" i18n-aria-label="@@collectionPages">
+          <a
+            [class.disabled]="current.page <= 1"
+            [attr.aria-disabled]="current.page <= 1"
+            [attr.tabindex]="current.page <= 1 ? -1 : null"
+            [routerLink]="[]"
+            [queryParams]="{ page: current.page - 1, preview: preview() }"
+            i18n="@@previousPage"
+            >Previous</a
+          >
+          <span>{{ current.page }}</span>
+          <a
+            [class.disabled]="current.page * current.page_size >= current.total"
+            [attr.aria-disabled]="current.page * current.page_size >= current.total"
+            [attr.tabindex]="current.page * current.page_size >= current.total ? -1 : null"
+            [routerLink]="[]"
+            [queryParams]="{ page: current.page + 1, preview: preview() }"
+            i18n="@@nextPage"
+            >Next</a
+          >
+        </nav>
+      }
+    }
+  }
+</main>

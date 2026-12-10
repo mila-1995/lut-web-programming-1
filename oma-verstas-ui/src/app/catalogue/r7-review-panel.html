@@ -1,0 +1,357 @@
+<section class="r7-review-panel" aria-labelledby="r7-review-intro">
+  <div class="panel-intro">
+    <p id="r7-review-intro" i18n="@@r7ReviewPreparedIntro">
+      Check prepared images before they are used in the Catalogue.
+    </p>
+    <p i18n="@@r7ReviewAuthoritySummary">
+      Reviewers can recommend a decision. Only the authorized Owner can approve or reject an image.
+    </p>
+  </div>
+
+  @if (error()) {
+    <div class="message error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" (click)="refresh()" i18n="@@r7ReviewRetry">Try again</button>
+    </div>
+  }
+  @if (notice()) {
+    <p class="message success" role="status">{{ notice() }}</p>
+  }
+
+  @if (selectedRegistrationId) {
+    <div class="detail-tools">
+      <button type="button" class="back-link" (click)="closeDetail()">
+        <span aria-hidden="true">←</span>
+        <span i18n="@@r7ReviewBack">Back to candidates</span>
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        (click)="refresh()"
+        [disabled]="loading() || detailLoading() || pending()"
+        i18n="@@r7ReviewRefresh"
+      >
+        Refresh
+      </button>
+    </div>
+
+    @if (detailLoading()) {
+      <p role="status" i18n="@@r7ReviewDetailLoading">Loading candidate…</p>
+    } @else if (detail(); as candidate) {
+      <article class="review-detail">
+        <section class="candidate-visual">
+          @if (candidate.preview_url && !failedImages().has(candidate.catalogue_media_id)) {
+            <img
+              [src]="candidate.preview_url"
+              [alt]="candidate.manufacturer + ' ' + candidate.name"
+              (error)="markImageUnavailable(candidate.catalogue_media_id)"
+            />
+          } @else {
+            <app-catalogue-media-placeholder variant="detail" />
+            <p i18n="@@r7ReviewPreviewUnavailable">
+              Preview is unavailable. Review details remain readable.
+            </p>
+          }
+        </section>
+
+        <section class="candidate-copy">
+          <p class="eyebrow">{{ candidate.manufacturer }}</p>
+          <h2 id="r7-review-detail-heading" tabindex="-1">{{ candidate.name }}</h2>
+          <div class="status-line">
+            <strong>{{ mediaStatusLabel(candidate.media_status) }}</strong>
+            <span>{{ contentKindLabel(candidate.content_kind) }}</span>
+          </div>
+          <a
+            class="editor-link"
+            [routerLink]="['/catalogue/manage/items', candidate.catalogue_item_id]"
+            [queryParams]="{ candidate: candidate.catalogue_media_id, return: router.url }"
+            i18n="@@catalogueMediaOpenSuitabilityReview"
+            >Open in editor</a
+          >
+
+          @if (candidate.blocker) {
+            <p class="message warning" role="alert" i18n="@@r7ReviewChanged">
+              The candidate or its evidence changed. Reload before making a decision.
+            </p>
+          }
+
+          <dl class="review-summary">
+            <div>
+              <dt i18n="@@r7ReviewTechnicalCheck">Technical check</dt>
+              <dd i18n="@@r7ReviewPassed">Passed</dd>
+            </div>
+            <div>
+              <dt i18n="@@r7ReviewVisualCheck">Model match check</dt>
+              <dd i18n="@@r7ReviewPassed">Passed</dd>
+            </div>
+            <div>
+              <dt i18n="@@r7ReviewReferences">Qualified references</dt>
+              <dd>{{ candidate.reference_count }}</dd>
+            </div>
+            <div>
+              <dt i18n="@@r7ReviewCurrentRecommendation">Current recommendation</dt>
+              <dd>{{ recommendationLabel(candidate.recommendation?.outcome) }}</dd>
+            </div>
+          </dl>
+
+          @if (candidate.attribution_required && candidate.public_attribution) {
+            <p class="public-attribution">
+              <strong i18n="@@r7ReviewPublicCredit">Public credit:</strong>
+              {{ candidate.public_attribution }}
+            </p>
+          }
+
+          @if (candidate.recommendation_allowed || candidate.owner_decision_allowed) {
+            <label>
+              <span i18n="@@r7ReviewReason">Review note</span>
+              <textarea
+                name="r7ReviewReason"
+                [(ngModel)]="reason"
+                maxlength="1000"
+                [attr.aria-describedby]="'r7-review-reason-help'"
+              ></textarea>
+            </label>
+            <p id="r7-review-reason-help" class="field-help" i18n="@@r7ReviewReasonHelp">
+              Required. Describe what you checked or why the Owner should inspect it again.
+            </p>
+          }
+
+          @if (candidate.recommendation_allowed) {
+            <section class="recommendation-panel" aria-labelledby="r7-recommendation-heading">
+              <h3 id="r7-recommendation-heading" i18n="@@r7RecommendationHeading">
+                Reviewer recommendation
+              </h3>
+              <label>
+                <span i18n="@@r7RecommendationOutcome">Recommendation</span>
+                <select name="r7RecommendationOutcome" [(ngModel)]="outcome">
+                  <option value="recommend_approve" i18n="@@r7RecommendationApprove">
+                    Recommend approval
+                  </option>
+                  <option value="recommend_reject" i18n="@@r7RecommendationReject">
+                    Recommend rejection
+                  </option>
+                  <option value="needs_owner_review" i18n="@@r7RecommendationOwnerReview">
+                    Needs Owner review
+                  </option>
+                </select>
+              </label>
+              <button
+                type="button"
+                class="primary"
+                (click)="submitRecommendation()"
+                [disabled]="pending() || !reason.trim()"
+                i18n="@@r7RecommendationSave"
+              >
+                Save recommendation
+              </button>
+              <p class="field-help" i18n="@@r7RecommendationNoProductEffect">
+                This does not approve, select or publish the image.
+              </p>
+            </section>
+          }
+
+          @if (candidate.owner_decision_allowed) {
+            <section class="owner-panel" aria-labelledby="r7-owner-heading">
+              <h3 id="r7-owner-heading" i18n="@@r7OwnerDecisionHeading">Owner decision</h3>
+              @if (!candidate.recommendation) {
+                <p i18n="@@r7OwnerNoRecommendation">
+                  No Reviewer recommendation has been recorded. You may still make an explicit
+                  decision after your own review.
+                </p>
+              }
+              <div class="owner-actions">
+                <button
+                  type="button"
+                  class="primary"
+                  (click)="ownerDecision('approve')"
+                  [disabled]="pending() || !reason.trim()"
+                  i18n="@@r7OwnerApprove"
+                >
+                  Approve candidate
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  (click)="ownerDecision('reject')"
+                  [disabled]="pending() || !reason.trim()"
+                  i18n="@@r7OwnerReject"
+                >
+                  Reject candidate
+                </button>
+              </div>
+              <p class="field-help" i18n="@@r7OwnerNoPublication">
+                Approval does not select this image or publish it in the Catalogue.
+              </p>
+            </section>
+          }
+
+          @if (candidate.history.length) {
+            <details class="history">
+              <summary i18n="@@r7ReviewHistory">Review history</summary>
+              <ol>
+                @for (entry of candidate.history; track historyIdentity($index, entry)) {
+                  <li>
+                    <strong>{{ recommendationLabel(entry.outcome) }}</strong>
+                    <p>{{ entry.reason }}</p>
+                    <time [attr.datetime]="entry.created_at">{{
+                      entry.created_at | date: 'medium'
+                    }}</time>
+                  </li>
+                }
+              </ol>
+            </details>
+          }
+
+          @if (candidate.owner_decision; as decision) {
+            <section
+              class="history owner-decision-history"
+              aria-labelledby="r7-owner-history-heading"
+            >
+              <h3 id="r7-owner-history-heading" i18n="@@r7OwnerDecisionHistory">Owner decision</h3>
+              <strong>{{ ownerDecisionLabel(decision.outcome) }}</strong>
+              @if (decision.reason) {
+                <p>{{ decision.reason }}</p>
+              }
+              <time [attr.datetime]="decision.created_at">{{
+                decision.created_at | date: 'medium'
+              }}</time>
+            </section>
+          }
+
+          <details class="technical-details">
+            <summary i18n="@@r7ReviewTechnicalDetails">Technical details</summary>
+            <dl>
+              <div>
+                <dt i18n="@@r7ReviewDimensions">Dimensions</dt>
+                <dd>{{ candidate.width }} × {{ candidate.height }}</dd>
+              </div>
+              <div>
+                <dt i18n="@@r7ReviewFileSize">File size</dt>
+                <dd>{{ candidate.byte_size }} bytes</dd>
+              </div>
+              <div>
+                <dt i18n="@@r7ReviewMediaId">Media ID</dt>
+                <dd>
+                  <code>{{ candidate.catalogue_media_id }}</code>
+                </dd>
+              </div>
+            </dl>
+          </details>
+        </section>
+      </article>
+    }
+  } @else {
+    <div class="queue-tools">
+      <div
+        class="segmented"
+        role="group"
+        aria-label="Candidate state"
+        i18n-aria-label="@@r7ReviewStateFilter"
+      >
+        <button
+          type="button"
+          [attr.aria-pressed]="state === 'pending'"
+          (click)="changeState('pending')"
+          i18n="@@r7ReviewPending"
+        >
+          To review
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="state === 'decided'"
+          (click)="changeState('decided')"
+          i18n="@@r7ReviewDecided"
+        >
+          Decided
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="state === 'all'"
+          (click)="changeState('all')"
+          i18n="@@r7ReviewAll"
+        >
+          All
+        </button>
+      </div>
+      <div class="queue-status">
+        <p aria-live="polite">
+          <span i18n="@@r7ReviewCandidateCount">Candidates:</span>
+          {{ total() }}
+        </p>
+        <button
+          type="button"
+          class="secondary"
+          (click)="refresh()"
+          [disabled]="loading()"
+          i18n="@@r7ReviewRefresh"
+        >
+          Refresh
+        </button>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <p role="status" i18n="@@r7ReviewQueueLoading">Loading candidates…</p>
+    } @else if (!rows().length) {
+      <div class="empty-state">
+        <h2 i18n="@@r7ReviewEmptyTitle">No candidates in this view</h2>
+        <a
+          routerLink="/catalogue/media-review"
+          [queryParams]="{ view: 'images' }"
+          i18n="@@r7ReviewManualImages"
+          >View manual uploads in Images</a
+        >
+      </div>
+    } @else {
+      <div class="candidate-grid">
+        @for (row of rows(); track row.registration_id) {
+          <article class="candidate-card">
+            @if (row.preview_url && !failedImages().has(row.catalogue_media_id)) {
+              <img
+                [src]="row.preview_url"
+                [alt]="row.manufacturer + ' ' + row.name"
+                loading="lazy"
+                (error)="markImageUnavailable(row.catalogue_media_id)"
+              />
+            } @else {
+              <app-catalogue-media-placeholder variant="card" />
+            }
+            <div>
+              <p class="eyebrow">{{ row.manufacturer }}</p>
+              <h2>{{ row.name }}</h2>
+              <p class="status-line">
+                <strong>{{ mediaStatusLabel(row.media_status) }}</strong>
+                <span>{{ recommendationLabel(row.recommendation?.outcome) }}</span>
+              </p>
+              @if (row.blocker) {
+                <p class="message warning" i18n="@@r7ReviewQueueChanged">
+                  Evidence changed; reload before reviewing.
+                </p>
+              }
+              <button
+                type="button"
+                class="secondary"
+                [id]="'r7-review-row-' + row.registration_id"
+                (click)="openDetail(row)"
+                i18n="@@r7ReviewOpenCandidate"
+              >
+                Review candidate
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+      @if (nextCursor()) {
+        <button
+          type="button"
+          class="load-more"
+          (click)="loadMore()"
+          [disabled]="loadingMore()"
+          i18n="@@r7ReviewLoadMore"
+        >
+          Load more
+        </button>
+      }
+    }
+  }
+</section>

@@ -1,0 +1,38 @@
+import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
+import { ApplicationConfig, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideRouter, withHashLocation, withInMemoryScrolling } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
+
+import { API_BASE_URL } from './core/api-base-url';
+import { appLocaleInterceptor } from './core/app-locale.interceptor';
+import { authSessionInterceptor } from './core/auth-session.interceptor';
+import { nativeRuntimeAvailable } from './core/native-runtime.service';
+import {
+  OZON_SUPPORT_PROJECT_CHANNEL,
+  SUPPORT_PROJECT_CHANNEL,
+} from './core/support-project-channel';
+import { routes } from './app.routes';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideHttpClient(
+      withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+      withInterceptors([appLocaleInterceptor, authSessionInterceptor]),
+    ),
+    provideRouter(
+      routes,
+      withInMemoryScrolling({
+        anchorScrolling: 'disabled',
+        scrollPositionRestoration: 'disabled',
+      }),
+      ...(nativeRuntimeAvailable() ? [withHashLocation()] : []),
+    ),
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
+    { provide: API_BASE_URL, useValue: '/api/v1' },
+    { provide: SUPPORT_PROJECT_CHANNEL, useValue: OZON_SUPPORT_PROJECT_CHANNEL },
+  ],
+};

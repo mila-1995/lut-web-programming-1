@@ -1,0 +1,909 @@
+@use 'app/design-system.global';
+@use 'app/app-shell.global';
+@use 'app/catalogue/catalogue-item-workspace.global';
+@use 'app/human-surfaces.global';
+@use '../node_modules/@fontsource/russo-one/latin-400.css';
+@use '../node_modules/@fontsource/russo-one/cyrillic-400.css';
+@use '../node_modules/@fontsource-variable/ibm-plex-sans/wght.css';
+
+@font-face {
+  font-display: swap;
+  font-family: 'Literata Variable';
+  font-style: normal;
+  font-weight: 200 900;
+  src: url('../node_modules/@fontsource-variable/literata/files/literata-cyrillic-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0301, U+0400-045f, U+0490-0491, U+04b0-04b1, U+2116;
+}
+
+.visibility-control {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  border: 1px solid var(--smc-border);
+  border-radius: 0.65rem;
+  background: var(--smc-surface-subtle);
+}
+
+.visibility-control h2,
+.visibility-control h3,
+.visibility-control p {
+  margin: 0;
+}
+
+.visibility-control select {
+  width: min(100%, 16rem);
+  min-height: 2.75rem;
+}
+
+@font-face {
+  font-display: swap;
+  font-family: 'Literata Variable';
+  font-style: normal;
+  font-weight: 200 900;
+  src: url('../node_modules/@fontsource-variable/literata/files/literata-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range:
+    U+0000-00ff, U+0131, U+0152-0153, U+02bb-02bc, U+02c6, U+02da, U+02dc, U+0304, U+0308, U+0329,
+    U+2000-206f, U+20ac, U+2122, U+2191, U+2193, U+2212, U+2215, U+feff, U+fffd;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--smc-font-ui);
+  scrollbar-color: var(--smc-border-strong) var(--smc-canvas);
+}
+
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  /* Direct semantic token avoids a WebKit stale-alias paint during startup. */
+  background: var(--surface-canvas);
+  color: var(--smc-text);
+  font-size: var(--ov-text-md);
+  line-height: var(--ov-leading-body);
+  margin: 0;
+  padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+}
+
+body:has(app-root.native-runtime) {
+  padding: 0;
+}
+
+app-root.native-runtime main {
+  padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+}
+
+app-home-page .introduction-card {
+  align-items: center;
+  display: flex;
+  gap: var(--ov-space-5);
+  justify-content: space-between;
+  padding: var(--ov-space-5);
+}
+
+app-home-page .introduction-card h2 {
+  margin-bottom: var(--ov-space-2);
+}
+app-home-page .introduction-card p:last-child {
+  color: var(--smc-text-secondary);
+  margin-bottom: 0;
+  max-width: 46rem;
+}
+app-home-page .introduction-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--ov-space-2);
+}
+app-home-page .introduction-actions a {
+  align-items: center;
+  background: var(--smc-control-primary-background);
+  border-radius: var(--ov-radius-sm);
+  color: var(--smc-control-primary-text);
+  display: inline-flex;
+  font-weight: var(--ov-weight-semibold);
+  min-height: var(--ov-control-height);
+  padding: 0.65rem 1rem;
+  text-decoration: none;
+}
+
+app-onboarding-page .devices-link {
+  color: var(--brand-link);
+  display: inline-flex;
+  font-size: var(--ov-text-sm);
+  font-weight: var(--ov-weight-semibold);
+  justify-self: center;
+  margin-top: var(--ov-space-5);
+  min-height: var(--ov-control-height);
+  place-items: center;
+}
+
+@media (max-width: 46rem) {
+  app-home-page .introduction-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  app-home-page .introduction-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
+
+/*
+ * WebKit can retain a computed custom-property background across repeated
+ * viewport changes and same-route navigations. Theme-qualified literals make
+ * the canvas repaint deterministic while the rest of the palette stays tokenized.
+ */
+html[data-theme='light'] body {
+  background: #f5efe8;
+}
+
+html[data-theme='dark'] body {
+  background: #0c211d;
+}
+
+::selection {
+  background: var(--smc-brass-soft);
+  color: var(--smc-text);
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sr-only {
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+.skip-link {
+  background: var(--smc-surface-raised);
+  border: 2px solid var(--smc-focus-edge);
+  border-radius: var(--smc-radius-sm);
+  color: var(--smc-text);
+  font-weight: 800;
+  left: 0.75rem;
+  box-sizing: border-box;
+  max-width: calc(100vw - 1.5rem);
+  overflow-wrap: anywhere;
+  padding: 0.75rem 1rem;
+  position: fixed;
+  top: 0.75rem;
+  transform: translateY(-200%);
+  z-index: 100;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+.ui-eyebrow {
+  color: var(--smc-accent-strong);
+  font-size: var(--ov-text-xs);
+  font-weight: var(--ov-weight-bold);
+  letter-spacing: 0.11em;
+  margin: 0 0 var(--smc-space-2);
+  text-transform: uppercase;
+}
+
+.ui-page-header {
+  align-items: end;
+  display: flex;
+  gap: var(--smc-space-4);
+  justify-content: space-between;
+}
+
+.ui-page-header h1 {
+  font-family: var(--smc-font-ui);
+  font-size: var(--ov-text-title);
+  font-weight: var(--ov-weight-bold);
+  letter-spacing: -0.035em;
+  line-height: var(--ov-leading-tight);
+  margin: 0;
+}
+
+.ui-page-header p:last-child {
+  color: var(--smc-muted);
+  line-height: 1.55;
+  margin-bottom: 0;
+  max-width: 48rem;
+}
+
+.ui-surface {
+  background: var(--smc-surface);
+  border: 1px solid var(--smc-border);
+  border-radius: var(--ov-radius-lg);
+  box-shadow: var(--smc-shadow);
+}
+
+.ui-empty-state {
+  background: color-mix(in srgb, var(--smc-surface) 82%, transparent);
+  border: 1px dashed var(--smc-border-strong);
+  border-radius: var(--smc-radius-md);
+  padding: var(--smc-space-6);
+  text-align: center;
+}
+
+.ui-empty-state > :first-child,
+.state-card > :first-child,
+.empty-card > :first-child {
+  margin-top: 0;
+}
+
+.ui-empty-state > :last-child,
+.state-card > :last-child,
+.empty-card > :last-child {
+  margin-bottom: 0;
+}
+
+.pagination a[aria-disabled='true'] {
+  background: var(--smc-surface-subtle);
+  border-color: var(--smc-border);
+  color: var(--smc-muted);
+  cursor: not-allowed;
+  opacity: 0.72;
+  pointer-events: none;
+  text-decoration: none;
+}
+
+.ui-tabs {
+  display: flex;
+  gap: var(--smc-space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ui-tabs button {
+  flex: 0 0 auto;
+}
+
+.ui-tabs button[aria-current='true'],
+.ui-tabs button[aria-selected='true'],
+.ui-tabs button[aria-pressed='true'] {
+  background: var(--smc-brass-soft);
+  border-color: var(--smc-brass);
+  color: var(--smc-text);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--smc-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--smc-focus-edge);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--smc-font-ui);
+}
+
+a {
+  color: var(--brand-link);
+  text-decoration-color: color-mix(in srgb, var(--smc-brass) 72%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--smc-brass-hover);
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
+}
+
+.button-link:hover,
+.catalogue-card:hover,
+.item-card:hover,
+.collection-card:hover,
+.path-card:hover,
+.payment-link:hover {
+  text-decoration: none;
+}
+
+/* Collector Cabinet presentation layer: shared across lazy routes while their
+   layout and behaviour remain component-owned. */
+app-home-page h1,
+app-collections-page h1 {
+  color: var(--smc-text);
+  font-family: var(--smc-font-display);
+  font-weight: 540;
+  letter-spacing: -0.025em;
+}
+
+app-item-page h1 {
+  color: var(--smc-text);
+  font-family: var(--smc-font-ui);
+}
+
+app-home-page .ui-page-header h1,
+app-collections-page .ui-page-header h1 {
+  font-family: var(--smc-font-display);
+  font-weight: 540;
+}
+
+app-home-page .eyebrow,
+app-collections-page .eyebrow,
+app-item-page .eyebrow,
+app-wishlist-page .eyebrow,
+app-analytics-page .eyebrow,
+app-transfers-page .eyebrow {
+  color: var(--smc-walnut);
+}
+
+app-home-page .collection-summary,
+app-home-page .result,
+app-collections-page .collection-bar,
+app-collections-page .toolbar,
+app-collections-page .settings-panel,
+app-collections-page .item-card,
+app-item-page .item-hero,
+app-item-page .collector-record,
+app-item-page .collector-section,
+app-item-page .edit-workspace,
+app-wishlist-page .filters,
+app-wishlist-page .wishlist-card,
+app-analytics-page .analytics-filters,
+app-analytics-page .panel,
+app-transfers-page .panel,
+app-transfers-page .wizard,
+app-account-page .account-card {
+  background: var(--smc-surface);
+  border-color: var(--smc-border);
+}
+
+app-collections-page .item-card,
+app-home-page .result,
+app-wishlist-page .wishlist-card {
+  box-shadow: var(--smc-shadow);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+app-collections-page .item-card:hover,
+app-home-page .result:hover,
+app-wishlist-page .wishlist-card:hover {
+  border-color: var(--smc-brass);
+  box-shadow: var(--smc-shadow-raised);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  app-collections-page .item-card:hover,
+  app-home-page .result:hover,
+  app-wishlist-page .wishlist-card:hover,
+  app-collections-page .card-photo:hover img,
+  app-auth-page button:hover:not(:disabled) {
+    transform: none !important;
+  }
+
+  app-transfers-page .spinner {
+    animation: none !important;
+  }
+}
+
+.wishlist-workspace {
+  .alert {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+  }
+
+  .operation-status {
+    color: var(--smc-muted);
+    margin: 0;
+  }
+
+  .dialog-error {
+    background: var(--smc-danger-surface);
+    border: 1px solid var(--smc-danger-border);
+    border-radius: 0.5rem;
+    color: var(--smc-danger);
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+  }
+
+  .dialog-fields {
+    border: 0;
+    margin: 0;
+    min-inline-size: 0;
+    padding: 0;
+  }
+}
+
+app-item-page input,
+app-item-page select,
+app-item-page textarea,
+app-transfers-page input,
+app-transfers-page select,
+app-transfers-page textarea,
+app-collections-page input,
+app-collections-page select,
+app-collections-page textarea,
+app-wishlist-page input,
+app-wishlist-page select,
+app-wishlist-page textarea,
+app-analytics-page select {
+  background: var(--smc-paper-raised);
+  border-color: var(--smc-border-strong);
+  color: var(--smc-text);
+}
+
+app-item-page .primary,
+app-transfers-page .primary,
+app-collections-page .primary,
+app-wishlist-page .primary,
+app-home-page .primary {
+  background: var(--smc-control-primary-background);
+  border-color: var(--smc-control-primary-background);
+  color: var(--smc-control-primary-text);
+}
+
+app-item-page .modal-backdrop,
+app-wishlist-page .modal-backdrop,
+app-collections-page .modal-backdrop {
+  background: var(--smc-surface-overlay);
+}
+
+app-item-page .dialog,
+app-wishlist-page .dialog,
+app-collections-page .dialog,
+app-item-page .photo-dialog {
+  background: var(--smc-paper-raised);
+  border: 1px solid var(--smc-border);
+  box-shadow: var(--smc-shadow-raised);
+}
+
+@media (max-width: 46rem) {
+  .ui-page-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+/* Shared form and surface primitives for the two densest workspaces. Keeping these
+   global avoids repeating component CSS while selectors remain explicitly scoped. */
+app-item-page .panel,
+app-transfers-page .panel,
+app-transfers-page .wizard {
+  background: var(--smc-surface);
+  border: 1px solid var(--smc-border);
+  border-radius: 1rem;
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+app-item-page label,
+app-transfers-page label {
+  display: grid;
+  gap: 0.35rem;
+}
+
+app-item-page input,
+app-item-page select,
+app-item-page textarea,
+app-item-page button,
+app-transfers-page input,
+app-transfers-page select,
+app-transfers-page textarea,
+app-transfers-page button {
+  border: 1px solid var(--smc-border-strong);
+  border-radius: 0.6rem;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.65rem;
+  width: 100%;
+}
+
+app-transfers-page button {
+  background: var(--smc-control-background);
+  color: var(--smc-text);
+  cursor: pointer;
+  font-weight: 750;
+  width: auto;
+}
+
+app-item-page button {
+  background: var(--smc-control-background);
+  color: var(--smc-text);
+  cursor: pointer;
+  font-weight: 750;
+  width: auto;
+}
+
+app-item-page .primary,
+app-transfers-page .primary {
+  background: var(--smc-control-primary-background);
+  border-color: var(--smc-control-primary-background);
+  color: var(--smc-control-primary-text);
+}
+
+app-item-page .media-panel {
+  background: var(--smc-surface);
+  border: 1px solid var(--smc-border);
+  border-radius: 1rem;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.65fr) minmax(15rem, 0.75fr);
+  overflow: hidden;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+app-item-page .media-hero {
+  aspect-ratio: 4 / 3;
+  background: var(--smc-surface-subtle);
+  border-radius: 0.8rem;
+  min-height: 18rem;
+  overflow: hidden;
+}
+
+app-item-page .media-hero img {
+  height: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+
+app-item-page .load-failure,
+app-item-page .loading-state {
+  background: var(--smc-surface);
+  border: 1px solid var(--smc-border);
+  border-radius: 0.8rem;
+  display: grid;
+  gap: 0.8rem;
+  padding: 2rem;
+}
+
+app-item-page button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+app-transfers-page .mapping-row {
+  align-items: center;
+  border: 1px solid var(--smc-border);
+  border-radius: 0.65rem;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(10rem, 1fr) auto minmax(14rem, 1fr);
+  justify-content: space-between;
+  padding: 0.75rem;
+}
+
+app-transfers-page .mapping-row > div:first-child {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+app-transfers-page .custom-name {
+  grid-column: 3;
+}
+
+app-transfers-page .custom-definition {
+  display: grid;
+  gap: 0.65rem;
+  grid-column: 3;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+app-transfers-page .custom-definition .custom-name {
+  grid-column: auto;
+}
+
+app-transfers-page .custom-options {
+  grid-column: 1 / -1;
+}
+
+app-transfers-page .options-grid,
+app-transfers-page .category-mapping,
+app-transfers-page .approval-box {
+  background: var(--smc-surface-subtle);
+  border-radius: 0.7rem;
+  padding: 1rem;
+}
+
+app-transfers-page .category-row {
+  align-items: center;
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(8rem, 1fr) minmax(12rem, 1fr) minmax(10rem, 1fr);
+  margin-top: 0.6rem;
+}
+
+app-transfers-page .stepper {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(4, 1fr);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+app-transfers-page .stepper li {
+  background: var(--smc-surface-subtle);
+  border-radius: 0.5rem;
+  color: var(--smc-muted);
+  font-size: 0.8rem;
+  padding: 0.6rem;
+  text-align: center;
+}
+
+app-transfers-page .stepper li.done {
+  background: var(--smc-success-surface);
+  color: var(--smc-success);
+}
+
+app-transfers-page small,
+app-transfers-page .job-card time,
+app-transfers-page .export-card time {
+  color: var(--smc-muted);
+}
+
+app-transfers-page .job-card time,
+app-transfers-page .export-card time {
+  font-size: 0.75rem;
+}
+
+app-transfers-page .summary-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0;
+}
+
+app-transfers-page .summary-grid div {
+  background: var(--smc-brass-soft);
+  border-radius: 0.55rem;
+  padding: 0.7rem;
+}
+
+app-transfers-page .summary-grid dt {
+  color: var(--smc-muted);
+  font-size: 0.74rem;
+}
+
+app-transfers-page .summary-grid dd {
+  font-size: 1.2rem;
+  font-weight: 800;
+  margin: 0.2rem 0 0;
+}
+
+app-transfers-page .preview-columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0.75rem;
+}
+
+app-transfers-page .preview-columns dl {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+app-transfers-page .preview-columns dl div {
+  column-gap: var(--ov-space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+}
+
+app-transfers-page .preview-columns dt {
+  color: var(--smc-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+app-transfers-page .preview-columns dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+app-transfers-page .context-table {
+  border: 1px solid var(--smc-border);
+  border-radius: 0.6rem;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+app-transfers-page table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  min-width: 100%;
+}
+
+app-transfers-page th,
+app-transfers-page td {
+  border-bottom: 1px solid var(--smc-border);
+  max-width: 15rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+app-transfers-page th {
+  background: var(--smc-surface-subtle);
+  color: var(--smc-muted);
+  left: 0;
+  position: sticky;
+}
+
+app-transfers-page .selected-header th,
+app-transfers-page .selected-header td {
+  background: var(--smc-brass-soft);
+  font-weight: 700;
+}
+
+/* Wishlist progressive filters are shared-shell polish. Keeping these selectors
+   globally scoped avoids inflating the lazy component stylesheet budget. */
+app-wishlist-page .filter-toggle {
+  display: none;
+}
+
+app-wishlist-page .filter-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+app-wishlist-page .filter-actions button {
+  flex: 1;
+  white-space: nowrap;
+}
+
+@media (max-width: 46rem) {
+  app-wishlist-page .wishlist-workspace {
+    gap: 0.9rem;
+  }
+
+  app-wishlist-page .page-header {
+    gap: 0.75rem;
+  }
+
+  app-wishlist-page .page-header p:last-child {
+    line-height: 1.4;
+  }
+
+  app-wishlist-page .state-tabs {
+    padding-bottom: 0.15rem;
+  }
+
+  app-wishlist-page .filter-toggle {
+    align-items: center;
+    background: var(--smc-surface);
+    border-color: var(--smc-border);
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  app-wishlist-page .filter-count {
+    align-content: center;
+    background: var(--smc-blue-100);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    height: 1.5rem;
+    min-width: 1.5rem;
+    padding-inline: 0.4rem;
+    text-align: center;
+  }
+
+  app-wishlist-page .filter-chevron {
+    font-size: 1.2rem;
+    margin-left: auto;
+  }
+}
+// Daily Home dashboard blocks are global to keep the existing component style budget stable.
+.home-dashboard {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-block {
+  min-width: 0;
+  padding: 1rem;
+}
+
+.home-block > header {
+  align-items: baseline;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.home-block .home-disclosure {
+  margin-block-start: var(--ov-space-2);
+}
+
+.home-block h2 {
+  margin: 0 0 0.8rem;
+}
+
+.home-card-list,
+.progress-list,
+.catalogue-news-list,
+.community-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.home-card-list > a,
+.progress-list > a,
+.catalogue-news-list > a,
+.community-list > a {
+  align-items: center;
+  border-radius: 0.6rem;
+  color: inherit;
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.45rem;
+  text-decoration: none;
+}
+
+.home-card-list > a {
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+}
+
+.home-card-list img,
+.mini-placeholder {
+  aspect-ratio: 4 / 3;
+  background: var(--smc-canvas);
+  border-radius: 0.45rem;
+  object-fit: contain;
+  width: 3.5rem;
+}
+
+.home-block strong,
+.home-block small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.home-block small {
+  color: var(--smc-muted);
+}
+
+.progress-list progress {
+  accent-color: var(--smc-terracotta);
+  width: 100%;
+}
+
+@media (max-width: 48rem) {
+  .home-dashboard {
+    grid-template-columns: 1fr;
+  }
+}

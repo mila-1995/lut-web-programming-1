@@ -1,0 +1,222 @@
+<section class="saved-page">
+  <header class="page-heading">
+    <div>
+      <p class="ui-eyebrow" i18n="@@savedEyebrow">Your private references</p>
+      <h1 tabindex="-1" i18n="@@savedHeading">Saved</h1>
+      <p i18n="@@savedIntroduction">
+        Items, Collections and Posts you want to return to. Favourites remain for models you may
+        want to acquire.
+      </p>
+    </div>
+    @if (result(); as page) {
+      <p class="saved-count" aria-live="polite">
+        <strong>{{ page.total }}</strong> <span>{{ countNoun(page.total) }}</span>
+      </p>
+    }
+  </header>
+
+  <div class="toolbar ui-surface">
+    <nav class="filters" aria-label="Saved content filters" i18n-aria-label="@@savedFilters">
+      <a
+        [class.active]="filter() === 'all'"
+        [attr.aria-current]="filter() === 'all' ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ kind: 'all' }"
+        i18n="@@allFilter"
+        >All</a
+      >
+      <a
+        [class.active]="filter() === 'items'"
+        [attr.aria-current]="filter() === 'items' ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ kind: 'items' }"
+        i18n="@@itemsFilter"
+        >Items</a
+      >
+      <a
+        [class.active]="filter() === 'collections'"
+        [attr.aria-current]="filter() === 'collections' ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ kind: 'collections' }"
+        i18n="@@collectionsFilter"
+        >Collections</a
+      >
+      <a
+        [class.active]="filter() === 'posts'"
+        [attr.aria-current]="filter() === 'posts' ? 'page' : null"
+        [routerLink]="[]"
+        [queryParams]="{ kind: 'posts' }"
+        i18n="@@savedPostsFilter"
+        >Posts</a
+      >
+    </nav>
+    <button
+      type="button"
+      class="secondary-action refresh-action"
+      (click)="refresh()"
+      i18n="@@savedRefresh"
+    >
+      Refresh
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="workspace-message error" role="alert">
+      <p>{{ error() }}</p>
+      <button
+        type="button"
+        class="secondary-action"
+        (click)="invalidState() ? recover() : reload()"
+      >
+        @if (invalidState()) {
+          <span i18n="@@savedReturnFirstPage">Return to first page</span>
+        } @else {
+          <span i18n="@@savedRetry">Retry</span>
+        }
+      </button>
+    </div>
+  }
+  @if (refreshError()) {
+    <div class="workspace-message error" role="alert">
+      <p>{{ refreshError() }}</p>
+      <button type="button" class="secondary-action" (click)="reload()" i18n="@@savedRetry">
+        Retry
+      </button>
+    </div>
+  }
+  @if (status()) {
+    <p class="workspace-message success" role="status" aria-live="polite">{{ status() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="state-card ui-surface" role="status" i18n="@@savedLoading">Loading Saved content…</p>
+  } @else if (result(); as page) {
+    @if (page.items.length === 0 && !error()) {
+      <section class="state-card ui-surface empty-state">
+        <h2 i18n="@@savedEmptyHeading">Nothing saved here yet</h2>
+        <p i18n="@@savedEmptyBody">
+          Save a public Item, Collection or Community Post to find it here later.
+        </p>
+      </section>
+    } @else if (page.items.length) {
+      @if (allUnavailable(page)) {
+        <p class="all-unavailable ui-surface" role="status" i18n="@@savedAllUnavailable">
+          No available content on this page.
+        </p>
+      }
+      <ul class="saved-grid">
+        @for (entry of page.items; track entryKey(entry)) {
+          <li
+            class="saved-card ui-surface"
+            [class.unavailable]="!entry.available"
+            [class.no-media]="!imageAvailable(entry)"
+            [attr.data-saved-entry]="entryKey(entry)"
+          >
+            @if (entry.available && targetRoute(entry); as route) {
+              @if (imageAvailable(entry)) {
+                <div class="image-frame">
+                  <img
+                    [src]="image(entry) ?? ''"
+                    [alt]="imageAlt(entry)"
+                    (error)="imageFailed(entry)"
+                  />
+                </div>
+              }
+              <div class="card-copy">
+                @if (entry.collection; as collection) {
+                  <p class="target-kind" i18n="@@savedCollectionKind">Collection</p>
+                  <h2>
+                    <a
+                      [routerLink]="route"
+                      [queryParams]="returnQuery(entry)"
+                      (click)="rememberReturn(entry)"
+                      >{{ collection.name }}</a
+                    >
+                  </h2>
+                  <p>
+                    {{ collection.public_item_count }}
+                    <span>{{ itemCountNoun(collection.public_item_count) }}</span>
+                  </p>
+                } @else if (entry.item; as item) {
+                  <p class="target-kind" i18n="@@savedItemKind">Physical item</p>
+                  <h2>
+                    <a
+                      [routerLink]="route"
+                      [queryParams]="returnQuery(entry)"
+                      (click)="rememberReturn(entry)"
+                      >{{ item.name }}</a
+                    >
+                  </h2>
+                  @if (item.catalogue) {
+                    <p>{{ item.catalogue.manufacturer }} — {{ item.catalogue.name }}</p>
+                  }
+                } @else if (entry.post; as post) {
+                  <p class="target-kind" i18n="@@savedPostKind">Community Post</p>
+                  <h2 class="post-heading">
+                    <a
+                      [routerLink]="route"
+                      [queryParams]="returnQuery(entry)"
+                      (click)="rememberReturn(entry)"
+                      i18n="@@savedOpenDiscussion"
+                      >Open discussion</a
+                    >
+                  </h2>
+                  <p class="post-preview">{{ post.body }}</p>
+                }
+                @if (entry.owner; as owner) {
+                  <p class="owner"><span i18n="@@savedFrom">From</span> {{ owner.display_name }}</p>
+                } @else if (entry.post?.author?.display_name; as displayName) {
+                  <p class="owner"><span i18n="@@savedFrom">From</span> {{ displayName }}</p>
+                }
+                <time [attr.datetime]="entry.saved_at">{{
+                  entry.saved_at | date: 'mediumDate'
+                }}</time>
+              </div>
+            } @else {
+              <div class="card-copy unavailable-copy">
+                <p class="target-kind" i18n="@@savedUnavailableBody">
+                  This content is currently unavailable.
+                </p>
+                <time [attr.datetime]="entry.saved_at">{{
+                  entry.saved_at | date: 'mediumDate'
+                }}</time>
+              </div>
+            }
+            <button
+              type="button"
+              class="remove-action secondary-action"
+              [disabled]="removing().has(entryKey(entry))"
+              (click)="remove(entry)"
+              i18n="@@savedRemoveAction"
+            >
+              Remove from Saved
+            </button>
+          </li>
+        }
+      </ul>
+    }
+    @if (page.next_cursor || cursor()) {
+      <nav class="pagination" aria-label="Saved pages" i18n-aria-label="@@savedPages">
+        @if (cursor()) {
+          <button type="button" class="secondary-action" (click)="previous()">
+            @if (previousPage()) {
+              <span i18n="@@previousPage">Previous</span>
+            } @else {
+              <span i18n="@@savedReturnFirstPage">Return to first page</span>
+            }
+          </button>
+        }
+        @if (page.next_cursor) {
+          <a
+            class="primary-action"
+            [routerLink]="[]"
+            [queryParams]="{ kind: filter(), cursor: page.next_cursor }"
+            (click)="rememberNext(page.next_cursor)"
+            i18n="@@nextPage"
+            >Next</a
+          >
+        }
+      </nav>
+    }
+  }
+</section>

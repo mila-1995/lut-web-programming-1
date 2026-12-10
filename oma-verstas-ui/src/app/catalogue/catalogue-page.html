@@ -1,0 +1,304 @@
+<section class="catalogue-page">
+  @if (section(); as current) {
+    <nav class="catalogue-breadcrumb" aria-label="Breadcrumbs" i18n-aria-label="@@breadcrumbsLabel">
+      <a [routerLink]="workspace.path('/catalogue')" i18n="@@catalogueBrowseTitle">Catalogue</a>
+    </nav>
+    <app-catalogue-section-header
+      [title]="groupLabel(current)"
+      [logo]="current"
+      [details]="current.description"
+    >
+      <p class="section-count">{{ modelCount(current.item_count) }}</p>
+      @if (
+        auth.user()?.is_owner_admin &&
+        (sectionKey === 'saratov-lineage' || current.landing_manufacturer_id)
+      ) {
+        <app-catalogue-section-actions
+          [manufacturerId]="current.landing_manufacturer_id || ''"
+          [groupKey]="sectionKey === 'saratov-lineage' ? saratovGroupKey : ''"
+          [returnUrl]="'/catalogue/sections/' + sectionKey"
+        />
+      }
+    </app-catalogue-section-header>
+  } @else {
+    <header class="catalogue-header">
+      <div>
+        <p class="ui-eyebrow" i18n="@@catalogueBrowseEyebrow">OMA VERSTAS reference library</p>
+        @if (modelBrowserVisible()) {
+          <h1 i18n="@@catalogueSearchLabel">Search Catalogue</h1>
+        } @else {
+          <h1 i18n="@@catalogueBrowseTitle">Catalogue</h1>
+        }
+        <div class="catalogue-intro-row">
+          @if (workspace.demo) {
+            <p class="catalogue-intro" i18n="@@demoCatalogueSelection">
+              A selection of models from the OMA VERSTAS catalogue.
+            </p>
+          } @else {
+            <p class="catalogue-intro" i18n="@@catalogueBrowseIntro">
+              The catalogue brings together scale models of vehicles from different manufacturers
+              and collector series.
+            </p>
+          }
+        </div>
+      </div>
+    </header>
+
+    @if (
+      !modelBrowserVisible() &&
+      !workspace.demo &&
+      (catalogueSections().length || auth.user()?.is_owner_admin)
+    ) {
+      <section class="catalogue-overview" aria-labelledby="catalogue-makers-title">
+        <div class="catalogue-results-heading">
+          <div>
+            <p class="ui-eyebrow" i18n="@@catalogueBrowseByMakerEyebrow">Browse the library</p>
+            <h2
+              id="catalogue-makers-title"
+              #catalogueManufacturersHeading
+              tabindex="-1"
+              i18n="@@catalogueManufacturers"
+            >
+              Manufacturers
+            </h2>
+          </div>
+        </div>
+        @if (!workspace.demo && auth.user()?.is_owner_admin) {
+          <a
+            routerLink="/catalogue/manage"
+            [queryParams]="{ kind: 'manufacturers', create: 1 }"
+            i18n="@@catalogueContextCreateManufacturer"
+            >Create a manufacturer</a
+          >
+        }
+        <ul class="catalogue-overview-grid">
+          @for (catalogue of visibleCatalogues(); track catalogue.key) {
+            <li>
+              <a
+                [routerLink]="catalogueSectionLink(catalogue)"
+                [queryParams]="catalogueSectionQuery(catalogue)"
+              >
+                <span class="catalogue-logo" aria-hidden="true">
+                  @if (catalogue.logo_url) {
+                    <img [src]="catalogue.logo_url" alt="" loading="lazy" decoding="async" />
+                  }
+                </span>
+                <span class="catalogue-overview-copy">
+                  <strong>{{ groupLabel(catalogue) }}</strong>
+                  @if (catalogue.is_catalogue_placeholder) {
+                    <small class="coming-soon" i18n="@@catalogueComingSoon">Coming soon</small>
+                  } @else {
+                    <small>{{ modelCount(catalogue.item_count) }}</small>
+                  }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+        <app-catalogue-pagination
+          [page]="currentCataloguePage()"
+          [pageCount]="cataloguePageCount()"
+          (pageChange)="goToCataloguePage($event)"
+        />
+      </section>
+    }
+  }
+
+  @if (modelBrowserVisible()) {
+    <details
+      class="catalogue-model-browser"
+      id="catalogue-model-browser"
+      #modelBrowser
+      [open]="searchOpen()"
+      (toggle)="searchOpen.set(modelBrowser.open)"
+    >
+      <summary i18n="@@catalogueSearchAndFilters">Search and filters</summary>
+      <div class="catalogue-illustration-note">
+        <span i18n="@@catalogueIllustrationDisclosureLabel">About Catalogue illustrations</span>
+        <app-info-disclosure
+          label="About Catalogue illustrations"
+          i18n-label="@@catalogueIllustrationDisclosureLabel"
+        >
+          <p i18n="@@catalogueIllustrationDisclosure">
+            The Catalogue uses generated illustrations of vehicle prototypes. They may differ from a
+            specific scale model.
+          </p>
+        </app-info-disclosure>
+      </div>
+      <form class="catalogue-filters ui-surface" (ngSubmit)="applyFilters()">
+        <div class="search-field">
+          <label for="catalogue-query" i18n="@@catalogueSearchLabel">Search Catalogue</label>
+          <input
+            id="catalogue-query"
+            #catalogueSearch
+            name="catalogueQuery"
+            type="search"
+            [(ngModel)]="search"
+            autocomplete="off"
+            placeholder="Model or number"
+            i18n-placeholder="@@catalogueSearchPlaceholder"
+          />
+          <button class="primary" type="submit" i18n="@@searchAction">Search</button>
+        </div>
+        <div class="filter-grid" [class.with-maker]="!sectionKey">
+          @if (!sectionKey) {
+            <app-searchable-picker
+              label="Scale-model maker / publisher"
+              i18n-label="@@catalogueManufacturerFilter"
+              placeholder="All manufacturers"
+              i18n-placeholder="@@catalogueAllManufacturers"
+              [options]="manufacturerOptions()"
+              [value]="manufacturerFilterValue()"
+              [disabled]="filtersLoading()"
+              (valueChange)="manufacturerChanged($event)"
+            />
+          }
+          <app-searchable-picker
+            label="Prototype marque"
+            i18n-label="@@catalogueBrandFilter"
+            placeholder="All vehicle brands"
+            i18n-placeholder="@@catalogueAllBrands"
+            [options]="brandOptions()"
+            [value]="brandId"
+            [disabled]="filtersLoading()"
+            (valueChange)="brandId = $event; applyFilters()"
+          />
+          <app-searchable-picker
+            label="Series"
+            i18n-label="@@catalogueSeriesFilter"
+            placeholder="All series"
+            i18n-placeholder="@@catalogueAllSeries"
+            [options]="seriesOptions()"
+            [value]="seriesId"
+            [disabled]="filtersLoading()"
+            (valueChange)="seriesId = $event; applyFilters()"
+          />
+          <label for="catalogue-scale">
+            <span i18n="@@catalogueScaleFilter">Scale</span>
+            <select
+              id="catalogue-scale"
+              name="catalogueScale"
+              [ngModel]="scaleId"
+              (ngModelChange)="scaleId = $event; applyFilters()"
+              [disabled]="filtersLoading()"
+            >
+              <option value="" i18n="@@catalogueAllScales">All scales</option>
+              @for (scale of scales(); track scale.id) {
+                <option [value]="scale.id">{{ scale.display_name }}</option>
+              }
+            </select>
+          </label>
+          <label for="catalogue-sort">
+            <span i18n="@@catalogueSortLabel">Order</span>
+            <select
+              id="catalogue-sort"
+              name="catalogueSort"
+              [ngModel]="sort"
+              (ngModelChange)="sort = $event; applyFilters()"
+            >
+              <option value="catalogue" i18n="@@catalogueSortDefault">Catalogue order</option>
+              <option value="title" i18n="@@catalogueSortTitle">Title, A–Z</option>
+              <option value="article" i18n="@@catalogueSortArticle">Article / issue number</option>
+            </select>
+          </label>
+          @if (workspace.demo || auth.user()) {
+            <label for="catalogue-ownership">
+              <span i18n="@@catalogueOwnershipFilter">Collection status</span>
+              <select
+                id="catalogue-ownership"
+                name="catalogueOwnership"
+                [ngModel]="ownership"
+                (ngModelChange)="ownership = $event; applyFilters()"
+              >
+                <option value="all" i18n="@@catalogueOwnershipAll">All models</option>
+                <option value="owned" i18n="@@catalogueOwnershipOwned">In my collection</option>
+                <option value="missing" i18n="@@catalogueOwnershipMissing">Missing</option>
+              </select>
+            </label>
+          }
+        </div>
+        @if (hasFilters()) {
+          <div class="filter-actions">
+            <button type="button" (click)="clearFilters()" i18n="@@catalogueClearFilters">
+              Clear filters
+            </button>
+          </div>
+        }
+        @if (filtersError()) {
+          <p class="inline-error" role="alert">{{ filtersError() }}</p>
+        }
+      </form>
+
+      @if (!section() || hasFilters()) {
+        <div class="catalogue-results-heading">
+          <p aria-live="polite">{{ resultSummary() }}</p>
+        </div>
+      }
+
+      @if (loading()) {
+        <div class="catalogue-state" role="status">
+          <span class="catalogue-state-mark" aria-hidden="true">◇</span>
+          <p i18n="@@catalogueLoading">Loading Catalogue records…</p>
+        </div>
+      } @else if (error()) {
+        <div class="catalogue-state" role="alert">
+          <span class="catalogue-state-mark" aria-hidden="true">!</span>
+          @if (paginationFailure()) {
+            <h2 i18n="@@cataloguePageFailureTitle">Catalogue page unavailable</h2>
+            <p i18n="@@cataloguePageFailureBody">
+              This page could not be loaded. Return to the previous page or retry.
+            </p>
+            <button
+              type="button"
+              (click)="goToPage(page() - 1)"
+              i18n="@@catalogueReturnPreviousPage"
+            >
+              Previous page
+            </button>
+          } @else {
+            <p>{{ error() }}</p>
+          }
+          <button type="button" (click)="retry()" i18n="@@retryAction">Retry</button>
+        </div>
+      } @else if (!items().length) {
+        <div class="catalogue-state">
+          <span class="catalogue-state-mark" aria-hidden="true">◇</span>
+          @if (hasFilters()) {
+            <h2 i18n="@@catalogueNoResultsTitle">No matching records</h2>
+            <p i18n="@@catalogueNoResultsBody">Try a broader search or clear one of the filters.</p>
+            <button type="button" (click)="clearFilters()" i18n="@@catalogueClearFilters">
+              Clear filters
+            </button>
+          } @else if (sectionKey) {
+            <p i18n="@@catalogueNoPublishedRecords">No published records yet.</p>
+          } @else {
+            <h2 i18n="@@catalogueEmptyTitle">The Catalogue is empty</h2>
+            <p i18n="@@catalogueEmptyBody">Reference records will appear here when available.</p>
+          }
+        </div>
+      } @else {
+        <ul
+          class="catalogue-grid"
+          aria-label="Catalogue records"
+          i18n-aria-label="@@catalogueGridLabel"
+        >
+          @for (item of items(); track item.id) {
+            <li>
+              <app-catalogue-card
+                [item]="item"
+                [query]="itemsQuery()"
+                (created)="refreshAfterCollectionChange()"
+              />
+            </li>
+          }
+        </ul>
+
+        <app-catalogue-pagination
+          [page]="page()"
+          [pageCount]="pageCount()"
+          (pageChange)="goToPage($event)"
+        />
+      }
+    </details>
+  }
+</section>

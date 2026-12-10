@@ -1,0 +1,781 @@
+<a
+  class="skip-link"
+  href="#main-content"
+  (click)="focusMainContent($event)"
+  i18n="@@skipToMainContent"
+  >Skip to main content</a
+>
+
+@if (!demoActive() && !pwa.online()) {
+  <aside class="network-status offline" role="status">
+    <span i18n="@@offlineStatusMessage"
+      >The OMA VERSTAS server is unavailable. On-device collections remain available; account and
+      server features will return when the connection is restored.</span
+    >
+    <a routerLink="/collections/local" i18n="@@openLocalCollectionsOffline"
+      >Open on-device collections</a
+    >
+  </aside>
+}
+@if (pwa.updateAvailable()) {
+  <aside class="network-status update" role="status">
+    <span i18n="@@pwaUpdateAvailable">A new OMA VERSTAS version is ready.</span>
+    <button type="button" (click)="pwa.activateUpdate()" i18n="@@pwaUpdateAction">
+      Update now
+    </button>
+  </aside>
+}
+@if (pwa.updateError()) {
+  <aside class="network-status warning" role="status" i18n="@@pwaUpdateError">
+    The app update could not be installed. Keep this tab open and retry when the connection is
+    stable.
+  </aside>
+}
+
+<ng-template #workspaceLinks let-mobile="mobile">
+  <div class="nav-group">
+    <p class="nav-group-label" i18n="@@navGroupCollection">Collection</p>
+    <a
+      data-nav-icon="home"
+      routerLink="/home"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span><span i18n="@@navHome">Home</span></a
+    >
+    <a
+      data-nav-icon="collections"
+      routerLink="/collections"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navCollections">Collections</span></a
+    >
+    <a
+      data-nav-icon="wishlist"
+      routerLink="/wishlist"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navWishlist">Favourites</span></a
+    >
+    <a
+      data-nav-icon="analytics"
+      routerLink="/analytics"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navAnalytics">Analytics</span></a
+    >
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-group-label" i18n="@@navGroupCatalogue">Catalogue</p>
+    <a
+      data-nav-icon="catalogue"
+      routerLink="/catalogue"
+      routerLinkActive="active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navCatalogueBrowse">Catalogue</span></a
+    >
+    @if (auth.user()?.is_owner_admin) {
+      <a
+        data-nav-icon="records"
+        routerLink="/catalogue/manage"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCatalogueRecords">Catalogue records</span></a
+      >
+      <a
+        data-nav-icon="images"
+        routerLink="/catalogue/media"
+        [class.active]="catalogueMediaSection() === 'images'"
+        [attr.aria-current]="catalogueMediaSection() === 'images' ? 'page' : null"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCatalogueImages">Images</span></a
+      >
+    } @else if (canManageCatalogue(auth.user())) {
+      <a
+        data-nav-icon="images"
+        routerLink="/catalogue/media-review"
+        [queryParams]="{ view: 'images' }"
+        [class.active]="catalogueMediaSection() === 'images'"
+        [attr.aria-current]="catalogueMediaSection() === 'images' ? 'page' : null"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCatalogueImages">Images</span></a
+      >
+    }
+    @if (canManageCatalogue(auth.user())) {
+      <a
+        data-nav-icon="review"
+        routerLink="/catalogue/media-review"
+        [class.active]="catalogueMediaSection() === 'review'"
+        [attr.aria-current]="catalogueMediaSection() === 'review' ? 'page' : null"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@catalogueIllustrationReviewTitle">Review queue</span></a
+      >
+      <a
+        data-nav-icon="duplicates"
+        routerLink="/catalogue/duplicates"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCatalogueDuplicates">Duplicates</span></a
+      >
+    }
+    @if (auth.user()?.is_owner_admin) {
+      <a
+        data-nav-icon="logos"
+        routerLink="/catalogue/logos"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCatalogueLogos">Logos</span></a
+      >
+    }
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-group-label" i18n="@@navGroupCommunity">Community</p>
+    @if (capabilities.communityNetworkEnabled()) {
+      <a
+        data-nav-icon="feed"
+        routerLink="/community"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navCommunityPosts">Community</span></a
+      >
+    }
+    @if (!capabilities.communityNetworkEnabled()) {
+      <a
+        data-nav-icon="feed"
+        routerLink="/feed"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span><span i18n="@@navFeed">Feed</span></a
+      >
+    }
+    <a
+      data-nav-icon="following"
+      routerLink="/following"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navFollowing">Following</span></a
+    >
+    <a
+      data-nav-icon="following"
+      routerLink="/collectors"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navCollectors">Find collectors</span></a
+    >
+    <a
+      data-nav-icon="saved"
+      routerLink="/saved"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span><span i18n="@@navSaved">Saved</span></a
+    >
+    @if (capabilities.messagingExchangeEnabled()) {
+      <a
+        data-nav-icon="messages"
+        routerLink="/messages"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+      >
+        <span class="nav-icon" aria-hidden="true"></span>
+        <span i18n="@@navMessages">Messages</span>
+        @if (messaging.unreadConversationCount() > 0) {
+          <span
+            class="notification-badge"
+            [attr.aria-label]="messagesUnreadLabel(messaging.unreadConversationCount())"
+            >{{ badgeCount(messaging.unreadConversationCount()) }}</span
+          >
+        }
+      </a>
+    }
+    <a
+      data-nav-icon="notifications"
+      routerLink="/notifications"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+    >
+      <span class="nav-icon" aria-hidden="true"></span>
+      <span i18n="@@navNotifications">Notifications</span>
+      @if (notifications.unreadCount() > 0) {
+        <span
+          class="notification-badge"
+          [attr.aria-label]="unreadLabel(notifications.unreadCount())"
+          >{{ badgeCount(notifications.unreadCount()) }}</span
+        >
+      }
+    </a>
+  </div>
+
+  <div class="nav-group">
+    <p class="nav-group-label" i18n="@@navGroupManage">Manage</p>
+    <a
+      data-nav-icon="transfer"
+      routerLink="/transfers"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navTransfers">Import & export</span></a
+    >
+    <a
+      data-nav-icon="profile"
+      routerLink="/profile"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navPublicProfile">Public profile</span></a
+    >
+    <a
+      data-nav-icon="privacy"
+      routerLink="/privacy"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span
+      ><span i18n="@@navPrivacySharing">Privacy & sharing</span></a
+    >
+    <a
+      data-nav-icon="apps"
+      routerLink="/apps"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      (click)="mobile && closeMobileMenu(false)"
+      ><span class="nav-icon" aria-hidden="true"></span><span i18n="@@navApps">Apps</span></a
+    >
+    @if (moderation.canModerate()) {
+      <a
+        data-nav-icon="moderation"
+        routerLink="/moderation"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navModeration">Moderation</span></a
+      >
+    }
+    @if (auth.user()?.is_owner_admin) {
+      <a
+        data-nav-icon="admin"
+        routerLink="/admin"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="mobile && closeMobileMenu(false)"
+        ><span class="nav-icon" aria-hidden="true"></span
+        ><span i18n="@@navAdministration">Administration</span></a
+      >
+    }
+  </div>
+</ng-template>
+
+@if (demoActive()) {
+  <main id="main-content" tabindex="-1"><router-outlet /></main>
+} @else if (publicDesign()) {
+  <app-public-shell
+    ><main id="main-content" class="mila-main" tabindex="-1"><router-outlet /></main
+  ></app-public-shell>
+} @else if (auth.user()) {
+  <div class="app-shell">
+    <aside class="app-sidebar">
+      <a class="brand app-brand" routerLink="/home">
+        <img
+          class="brand-wordmark-image app-brand-wordmark"
+          src="brand/oma-verstas-wordmark-light.svg"
+          width="2048"
+          height="682"
+          alt=""
+        />
+        <span class="sr-only" i18n="@@applicationBrand">OMA VERSTAS</span>
+        <span class="brand-rule" aria-hidden="true"></span>
+      </a>
+      <nav class="shell-navigation" aria-label="Workspace" i18n-aria-label="@@workspaceNavigation">
+        <ng-container
+          [ngTemplateOutlet]="workspaceLinks"
+          [ngTemplateOutletContext]="{ mobile: false }"
+        />
+      </nav>
+      <div class="sidebar-footer shell-account-area">
+        <a
+          class="account-summary"
+          data-nav-icon="account"
+          routerLink="/account"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+        >
+          <span class="nav-icon account-nav-icon" aria-hidden="true"></span>
+          <span class="account-copy">
+            <strong i18n="@@navAccount">Account</strong>
+            <small>{{ auth.user()?.email }}</small>
+          </span>
+        </a>
+        <div class="shell-utilities">
+          <div
+            class="languages"
+            role="group"
+            aria-label="Language"
+            i18n-aria-label="Language switcher label"
+          >
+            <a
+              [href]="locale.url('en')"
+              lang="en"
+              hreflang="en"
+              [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+              (click)="changeLocale($event, 'en')"
+              >EN</a
+            >
+            <span aria-hidden="true">/</span>
+            <a
+              [href]="locale.url('ru')"
+              lang="ru"
+              hreflang="ru"
+              [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+              (click)="changeLocale($event, 'ru')"
+              >RU</a
+            >
+          </div>
+          <button class="nav-action" type="button" (click)="logout()" i18n="@@navLogout">
+            Log out
+          </button>
+        </div>
+        <a class="support-project-link" routerLink="/support-project">
+          <span aria-hidden="true">♥</span>
+          <span i18n="@@supportProjectLink">Support OMA VERSTAS</span>
+        </a>
+      </div>
+    </aside>
+
+    <header class="mobile-header" [attr.inert]="mobileMenuOpen() ? '' : null">
+      <a class="brand app-brand" routerLink="/home">
+        <img
+          class="brand-wordmark-image mobile-brand-wordmark"
+          src="brand/oma-verstas-wordmark-light.svg"
+          width="2048"
+          height="682"
+          alt=""
+        />
+        <span class="sr-only" i18n="@@mobileProductName">OMA VERSTAS</span>
+        <span class="brand-rule" aria-hidden="true"></span>
+      </a>
+      <button
+        id="mobile-menu-button"
+        class="mobile-menu-button"
+        type="button"
+        [attr.aria-controls]="mobileMenuOpen() ? 'mobile-navigation' : null"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="mobileMenuOpen()"
+        (click)="openMobileMenu()"
+      >
+        <span class="menu-icon" aria-hidden="true"></span>
+        <span i18n="@@openNavigation">Menu</span>
+      </button>
+    </header>
+
+    @if (mobileMenuOpen()) {
+      <button
+        class="mobile-scrim"
+        type="button"
+        (click)="closeMobileMenu()"
+        aria-label="Close navigation"
+        i18n-aria-label="@@closeNavigation"
+      ></button>
+      <aside
+        appDialogFocus
+        id="mobile-navigation"
+        class="mobile-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Workspace navigation"
+        i18n-aria-label="@@workspaceNavigation"
+      >
+        <div class="mobile-drawer-header">
+          <strong i18n="@@navigationTitle">Navigate</strong>
+          <button
+            class="icon-button"
+            type="button"
+            (click)="closeMobileMenu()"
+            aria-label="Close navigation"
+            i18n-aria-label="@@closeNavigation"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <nav class="shell-navigation">
+          <ng-container
+            [ngTemplateOutlet]="workspaceLinks"
+            [ngTemplateOutletContext]="{ mobile: true }"
+          />
+        </nav>
+        <div class="mobile-drawer-footer shell-account-area">
+          <a
+            class="account-summary"
+            data-nav-icon="account"
+            routerLink="/account"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            (click)="closeMobileMenu(false)"
+          >
+            <span class="nav-icon account-nav-icon" aria-hidden="true"></span>
+            <span class="account-copy">
+              <strong i18n="@@navAccount">Account</strong>
+              <small>{{ auth.user()?.email }}</small>
+            </span>
+          </a>
+          <div class="shell-utilities">
+            <div
+              class="languages"
+              role="group"
+              aria-label="Language"
+              i18n-aria-label="Language switcher label"
+            >
+              <a
+                [href]="locale.url('en')"
+                lang="en"
+                hreflang="en"
+                [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+                (click)="changeLocale($event, 'en')"
+                >EN</a
+              >
+              <span aria-hidden="true">/</span>
+              <a
+                [href]="locale.url('ru')"
+                lang="ru"
+                hreflang="ru"
+                [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+                (click)="changeLocale($event, 'ru')"
+                >RU</a
+              >
+            </div>
+            <button class="drawer-logout" type="button" (click)="logout()" i18n="@@navLogout">
+              Log out
+            </button>
+          </div>
+          <a
+            class="support-project-link"
+            routerLink="/support-project"
+            (click)="closeMobileMenu(false)"
+          >
+            <span aria-hidden="true">♥</span>
+            <span i18n="@@supportProjectLink">Support OMA VERSTAS</span>
+          </a>
+        </div>
+      </aside>
+    }
+    <div class="workspace-stage" [attr.inert]="mobileMenuOpen() ? '' : null">
+      <main id="main-content" tabindex="-1"><router-outlet /></main>
+      <footer class="workspace-footer">
+        <img
+          class="brand-wordmark-image site-footer-wordmark"
+          [src]="
+            theme.effective() === 'dark'
+              ? 'brand/oma-verstas-wordmark-light.svg'
+              : 'brand/oma-verstas-wordmark-dark.svg'
+          "
+          width="2048"
+          height="682"
+          alt="OMA VERSTAS"
+          i18n-alt="@@brandLogoAlt"
+        />
+        <nav aria-label="Product information" i18n-aria-label="@@productInformationNavigation">
+          <span class="footer-group">
+            <a routerLink="/apps" i18n="@@navApps">Apps</a>
+          </span>
+          <span class="footer-group">
+            <a routerLink="/terms" i18n="@@termsLink">Terms of Use</a>
+            <a routerLink="/privacy-policy" i18n="@@privacyPolicyLink">Privacy Policy</a>
+            <a routerLink="/community-guidelines" i18n="@@communityGuidelinesLink"
+              >Community Guidelines</a
+            >
+          </span>
+          <span class="footer-group">
+            <a routerLink="/contacts" i18n="@@contactsLink">Contacts &amp; privacy requests</a>
+            <a class="footer-support-link" routerLink="/support-project">
+              <span aria-hidden="true">♥</span>
+              <span i18n="@@supportProjectLink">Support OMA VERSTAS</span>
+            </a>
+          </span>
+        </nav>
+      </footer>
+    </div>
+  </div>
+} @else if (native.isNative) {
+  <header class="site-header native-site-header">
+    <div class="native-header-brand-row">
+      <a class="brand site-brand-full" routerLink="/collections/local">
+        <img
+          class="brand-wordmark-image site-brand-wordmark"
+          [src]="
+            theme.effective() === 'dark'
+              ? 'brand/oma-verstas-wordmark-light.svg'
+              : 'brand/oma-verstas-wordmark-dark.svg'
+          "
+          width="2048"
+          height="682"
+          alt=""
+        />
+        <span class="sr-only" i18n="@@applicationBrand">OMA VERSTAS</span>
+      </a>
+      <div class="native-utilities">
+        <div
+          class="native-language-switch"
+          role="group"
+          aria-label="Language"
+          i18n-aria-label="Language switcher label"
+        >
+          <a
+            [href]="locale.url('en')"
+            lang="en"
+            hreflang="en"
+            [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+            (click)="changeLocale($event, 'en')"
+            >EN</a
+          >
+          <a
+            [href]="locale.url('ru')"
+            lang="ru"
+            hreflang="ru"
+            [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+            (click)="changeLocale($event, 'ru')"
+            >RU</a
+          >
+        </div>
+      </div>
+    </div>
+    <nav
+      class="native-mode-switch"
+      aria-label="Native workspace"
+      i18n-aria-label="@@nativeWorkspaceNavigation"
+    >
+      <a
+        routerLink="/collections/local"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        i18n="@@storageChoiceDevice"
+        >On this device</a
+      >
+      <button class="native-account-link" type="button" (click)="openNativeAccountMode()">
+        <span i18n="@@nativeAccountMode">OMA account</span>
+        <span aria-hidden="true">↗</span>
+        <span class="sr-only" i18n="@@opensInSystemBrowser">opens in system browser</span>
+      </button>
+    </nav>
+  </header>
+  <main id="main-content" tabindex="-1"><router-outlet /></main>
+  <footer class="site-footer">
+    <nav aria-label="Legal information" i18n-aria-label="@@legalNavigation">
+      <a routerLink="/apps" i18n="@@navApps">Apps</a>
+      <a routerLink="/terms" i18n="@@termsLink">Terms of Use</a>
+      <a routerLink="/privacy-policy" i18n="@@privacyPolicyLink">Privacy Policy</a>
+      <a routerLink="/contacts" i18n="@@contactsLink">Contacts &amp; privacy requests</a>
+    </nav>
+  </footer>
+} @else {
+  <header class="site-header" [attr.inert]="publicMenuOpen() ? '' : null">
+    <a class="brand site-brand-full" routerLink="/">
+      <img
+        class="brand-wordmark-image site-brand-wordmark"
+        [src]="
+          theme.effective() === 'dark'
+            ? 'brand/oma-verstas-wordmark-light.svg'
+            : 'brand/oma-verstas-wordmark-dark.svg'
+        "
+        width="2048"
+        height="682"
+        alt=""
+      />
+      <span class="sr-only" i18n="@@applicationBrand">OMA VERSTAS</span>
+    </a>
+    <a class="brand site-brand-short" routerLink="/">
+      <img
+        class="brand-wordmark-image site-brand-wordmark"
+        [src]="
+          theme.effective() === 'dark'
+            ? 'brand/oma-verstas-wordmark-light.svg'
+            : 'brand/oma-verstas-wordmark-dark.svg'
+        "
+        width="2048"
+        height="682"
+        alt=""
+      />
+      <span class="sr-only" i18n="@@mobileProductName">OMA VERSTAS</span>
+    </a>
+    <nav class="public-desktop-nav" aria-label="Public pages" i18n-aria-label="@@publicPages">
+      <a routerLink="/login" i18n="@@navLogin">Log in</a>
+      <a routerLink="/register" i18n="@@navRegister">Register</a>
+      <a routerLink="/catalogue" i18n="@@navCatalogueBrowse">Catalogue</a>
+      <a routerLink="/apps" i18n="@@navApps">Apps</a>
+      <a
+        [href]="locale.url('en')"
+        lang="en"
+        hreflang="en"
+        [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+        (click)="changeLocale($event, 'en')"
+        >EN</a
+      >
+      <span aria-hidden="true">/</span>
+      <a
+        [href]="locale.url('ru')"
+        lang="ru"
+        hreflang="ru"
+        [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+        (click)="changeLocale($event, 'ru')"
+        >RU</a
+      >
+    </nav>
+    <button
+      id="public-menu-button"
+      class="public-menu-button"
+      type="button"
+      [attr.aria-controls]="publicMenuOpen() ? 'public-navigation' : null"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="publicMenuOpen()"
+      (click)="openPublicMenu()"
+    >
+      <span class="menu-icon" aria-hidden="true"></span>
+      <span i18n="@@openNavigation">Menu</span>
+    </button>
+  </header>
+  @if (publicMenuOpen()) {
+    <button
+      class="mobile-scrim public-scrim"
+      type="button"
+      (click)="closePublicMenu()"
+      aria-label="Close navigation"
+      i18n-aria-label="@@closeNavigation"
+    ></button>
+    <aside
+      appDialogFocus
+      id="public-navigation"
+      class="mobile-drawer public-drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Public navigation"
+      i18n-aria-label="@@publicNavigation"
+    >
+      <div class="mobile-drawer-header">
+        <strong i18n="@@navigationTitle">Navigate</strong>
+        <button
+          class="icon-button"
+          type="button"
+          (click)="closePublicMenu()"
+          aria-label="Close navigation"
+          i18n-aria-label="@@closeNavigation"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <nav class="public-drawer-links" aria-label="Public pages" i18n-aria-label="@@publicPages">
+        <a routerLink="/login" (click)="closePublicMenu(false)" i18n="@@navLogin">Log in</a>
+        <a routerLink="/register" (click)="closePublicMenu(false)" i18n="@@navRegister">Register</a>
+        <a routerLink="/catalogue" (click)="closePublicMenu(false)" i18n="@@navCatalogueBrowse"
+          >Catalogue</a
+        >
+        <a routerLink="/apps" (click)="closePublicMenu(false)" i18n="@@navApps">Apps</a>
+        <a
+          class="public-support-link"
+          routerLink="/support-project"
+          (click)="closePublicMenu(false)"
+        >
+          <span aria-hidden="true">♥</span>
+          <span i18n="@@supportProjectLink">Support OMA VERSTAS</span>
+        </a>
+      </nav>
+      <div class="public-drawer-utilities">
+        <div
+          class="languages"
+          role="group"
+          aria-label="Language"
+          i18n-aria-label="Language switcher label"
+        >
+          <a
+            [href]="locale.url('en')"
+            lang="en"
+            hreflang="en"
+            [attr.aria-current]="locale.current === 'en' ? 'true' : null"
+            (click)="changeLocale($event, 'en')"
+            >EN</a
+          >
+          <span aria-hidden="true">/</span>
+          <a
+            [href]="locale.url('ru')"
+            lang="ru"
+            hreflang="ru"
+            [attr.aria-current]="locale.current === 'ru' ? 'true' : null"
+            (click)="changeLocale($event, 'ru')"
+            >RU</a
+          >
+        </div>
+      </div>
+    </aside>
+  }
+  <main id="main-content" tabindex="-1" [attr.inert]="publicMenuOpen() ? '' : null">
+    <router-outlet />
+  </main>
+  <footer class="site-footer" [attr.inert]="publicMenuOpen() ? '' : null">
+    <div class="site-footer-intro">
+      <img
+        class="brand-wordmark-image site-footer-wordmark"
+        [src]="
+          theme.effective() === 'dark'
+            ? 'brand/oma-verstas-wordmark-light.svg'
+            : 'brand/oma-verstas-wordmark-dark.svg'
+        "
+        width="2048"
+        height="682"
+        alt="OMA VERSTAS"
+        i18n-alt="@@brandLogoAlt"
+      />
+      <p i18n="@@footerProductSummary">
+        A careful home for model-car catalogues and personal collections.
+      </p>
+    </div>
+    <nav aria-label="Legal information" i18n-aria-label="@@legalNavigation">
+      <span class="footer-group">
+        <a routerLink="/apps" i18n="@@navApps">Apps</a>
+      </span>
+      <span class="footer-group">
+        <a routerLink="/terms" i18n="@@termsLink">Terms of Use</a>
+        <a routerLink="/privacy-policy" i18n="@@privacyPolicyLink">Privacy Policy</a>
+        <a routerLink="/community-guidelines" i18n="@@communityGuidelinesLink"
+          >Community Guidelines</a
+        >
+      </span>
+      <span class="footer-group">
+        <a routerLink="/contacts" i18n="@@contactsLink">Contacts & privacy requests</a>
+        <a class="footer-support-link" routerLink="/support-project">
+          <span aria-hidden="true">♥</span>
+          <span i18n="@@supportProjectLink">Support OMA VERSTAS</span>
+        </a>
+      </span>
+    </nav>
+  </footer>
+}
