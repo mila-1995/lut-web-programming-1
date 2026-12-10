@@ -47,3 +47,15 @@ development server; this is not a backend or production server configuration.
 
 Public contributions should contain UI source, assets and tests. Do not commit
 `node_modules`, builds, environment files, private backend material or credentials.
+
+## Contributions
+
+Mila Shaltaeva created the [Figma interface designs](https://www.figma.com/design/cgS6fD0GW6z9ld7Rc9auFH/OMA-VERSTAS)
+and reviewed the UI work, including the existing frontend snapshot. Oleg Shaltaev handles
+application architecture, API integration and assisted implementation. The model information
+page follows Mila's design; its commit records the design and integration contributions.
+Published commits retain their original authorship.
+
+This is the working Angular frontend, including TypeScript. HTML templates and SCSS describe
+the layout and appearance; TypeScript connects those views to data, routing and interactions.
+Removing it would require a separate static version with reduced functionality.
