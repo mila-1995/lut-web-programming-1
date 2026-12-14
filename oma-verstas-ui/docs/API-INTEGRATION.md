@@ -33,6 +33,24 @@ unrestricted write-capable proxy at production for a visual review. Use an autho
 local/test API or a separate read-only preview adapter. This snapshot does not contain
 fake account endpoints, production accounts or a production database.
 
+## Saratov execution browsing
+
+Saratov detail pages read paginated `GET /catalogue/items/{id}/executions` responses.
+Only confirmed Item-local executions and their explicitly documented colours are
+selectable. The server authorizes each exact image binding; an unavailable image
+cannot be replaced with a different colour or the base cover.
+
+Optional `model_numbers`, `trade_articles` and `periods` arrays keep reviewed family
+designations separate from commodity articles and production evidence. Search
+results can include bounded `matched_executions` links with an ID and localized name.
+The TypeScript interfaces define these shapes; no research identifiers or raw source
+payloads are required by the public UI.
+
+Detail URLs use `execution` and `colour` query parameters for browsing only. The UI
+validates membership, preserves the pair across language changes, and refreshes
+expired image grants without changing that pair. These choices do not create or
+update personal collection items; collection entry points remain closed.
+
 ## Test scope
 
 Angular unit tests use deterministic service/HTTP fixtures and run without production
